@@ -181,9 +181,8 @@ Example read-only commands:
 - `stat -c '%U:%G %a %F' PATH-ALIAS`
 - `getfacl -p PATH-ALIAS`
 - `namei -l PATH-ALIAS`
-- `du -sh PATH-ALIAS`
 
-Do not run chmod, chown, setfacl, touch, mkdir, rm, mv, cp or any write-capable test. Do not use a test file on production. The actual panel/game file replacement behavior belongs in the isolated permissions spike (#8).
+Do not run chmod, chown, setfacl, touch, mkdir, rm, mv, cp or any write-capable test. Do not use a test file on production. Avoid `du` here; it can cause substantial disk I/O and is covered by the restricted exception in §11.7. The actual panel/game file replacement behavior belongs in the isolated permissions spike (#8).
 
 ## 8. Nginx, network and RCON inventory
 
@@ -209,9 +208,9 @@ Record:
 - Available tool names and documented input/output scope. Prefer metadata inspection; do not invoke broad or mutating tools.
 - Token storage mechanism, storage path alias, owner and permissions. Never reveal token contents.
 - SSH identity location alias and file metadata only (owner, group, mode and existence).
-- Target host/account scope, SSH restrictions, forced-command policy, forwarding/PTY restrictions and authorized-key restrictions, where safely readable.
-- Effective remote permissions and sudo policy only when already available through an approved read-only inspection.
-- Which directories, services or commands the identity can reach, supported by evidence.
+- Prefer server-side metadata about the SSH identity's account: account type, `id`/group membership and authorized-key options only (`command=`, `from=`, `restrict`, forwarding/PTY restrictions). Never display key material or public-key strings.
+- Record target host/account scope, forced-command policy and effective remote permissions/sudo policy only when already available from approved read-only metadata. Do not run commands as that identity to test its reach.
+- Which directories, services or commands the identity can reach, supported by existing evidence; otherwise mark UNKNOWN.
 
 Do not print private-key files. Do not fingerprint keys or expose public-key strings in the report. Do not run arbitrary commands through the existing SSH tool. Use only individually reviewed, read-only probes that are already within the authorized scope. If the key's reach cannot be established without executing commands or escalating privileges, mark it **UNKNOWN** and stop.
 
@@ -357,7 +356,7 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 |---|---|---|---|
 | S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only after file metadata passes S-2; never read `rcon.password`. Owner decides mitigation separately. |
 | S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. Treat as potentially exposed. Permission repair and rotation require separate owner approval. |
-| S-3 | MCP bridge SSH identity appears root-equivalent: privileged account, passwordless sudo, or no restrictive `command=`, `from=`, or `restrict` options | High | Record metadata and escalate. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
+| S-3 | MCP bridge SSH identity has privileged/root-equivalent account or passwordless sudo; or has unrestricted command execution because no forced-command or equivalent command restriction is present | High | Record the observed account and restriction metadata and escalate. Lack of an authorized_keys option alone is not proof of root equivalence; assess it with account privilege and other enforced controls. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
 | S-4 | Signs of compromise/misuse: unrecognized listeners/users, unfamiliar units/timers/cron/authorized keys, unexplained high-CPU processes or auth-log anomalies | Critical | Stop non-essential audit activity. Do not clean up or kill anything. Preserve evidence and treat host as possibly compromised. |
 | S-5 | Crafty or another management UI listens directly on a public interface, bypassing Nginx/TLS | High | Record and escalate; feeds owner decision #5. Make no changes. |
 | S-6 | Disk or inodes at least 90% used; recent Java OOM kills; no successful backup in 7 days or backups only on same disk/volume; TLS certificate expires within 14 days or renewal is failing; clock unsynchronized | High | Record and notify owner the same day. Remediation is a separate approved task. |
