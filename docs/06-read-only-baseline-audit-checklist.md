@@ -42,7 +42,11 @@ This is a read-only audit.
 
 Use only the already-authorized access path and permissions. Do not request broader access or escalate privileges to complete a checklist item. A missing permission means **unknown**, not permission to work around it.
 
-## 3. Audit session record
+## 3. Access path, operator and audit session record
+
+The audit is run by a **human operator in their own SSH session**, preferably as an unprivileged account. Do not run it through the existing MCP bridge SSH command tool or any AI-driven command tool: that identity's reach is itself under audit. An AI assistant may help prepare commands and review redacted summaries, but never receives raw output and never holds a host session.
+
+If an item requires privileges the operator lacks (for example firewall rules, Nginx configuration, sudoers, or some process/journal metadata), record **UNKNOWN (insufficient read permission)**. Do not escalate. The owner may provide a redacted summary from an approved source.
 
 Fill this before inspection:
 
@@ -51,7 +55,9 @@ Fill this before inspection:
 | Audit date/time (UTC) | |
 | Audit date/time (Africa/Casablanca) | |
 | Operator | |
-| Approved access path | |
+| Approved access path | Human operator's own SSH session; record method without credentials |
+| Operator account type | Unprivileged / privileged |
+| Items UNKNOWN due to insufficient permission | |
 | Host alias | HOST-A |
 | Minecraft service alias | SERVICE-MC |
 | Crafty service alias | SERVICE-CRAFTY |
@@ -59,7 +65,7 @@ Fill this before inspection:
 | Audit issue | #2 |
 | Production changes made | **None** |
 
-Record the tool/source used for each observation. Keep raw terminal output on the operator's machine only when necessary; publish only redacted summaries.
+Record the tool/source used for each observation. Stream command output to the operator's terminal. Never redirect output to a file on the production host. Raw output remains in the operator's terminal/session only; the assistant receives redacted summaries, never raw output.
 
 ## 4. Host and runtime inventory
 
@@ -87,6 +93,12 @@ Example read-only commands (run individually; do not paste unredacted output):
 - `findmnt -rno TARGET,FSTYPE,OPTIONS`
 - `systemctl --version`
 - `stat -fc %T /sys/fs/cgroup`
+- `timedatectl` (record NTP synchronization state only)
+- `df -i` (inode capacity/use)
+- Read `/proc/pressure/{cpu,memory,io}` when present
+- Check the standard pending-reboot marker by existence only
+- Record unattended-upgrades enabled/disabled state from service metadata
+- Distinguish installed Java versions from the Java runtime actually used by Minecraft
 
 Redact hostnames, device identifiers and sensitive mount paths in the report.
 
@@ -103,11 +115,11 @@ Example read-only commands:
 - `systemctl list-units --type=service --all --no-pager`
 - `systemctl show SERVICE-ALIAS -p Id -p ActiveState -p SubState -p User -p Group -p Restart -p MainPID -p ControlGroup -p FragmentPath -p UMask`
 - `ps -eo pid,ppid,user,group,comm --sort=pid`
-- `pstree -p CRAFTY-PID`
+- `pstree -p CRAFTY-PID` (never use `pstree -a`)
 - `systemd-cgls --no-pager`
-- `ss -lnt`
+- `ss -lntu` (TCP and UDP listeners; add `-p` only if permitted)
 
-Replace aliases with the actual unit/PID locally. Do not use `systemctl cat`, full `ps aux`, `printenv`, `env` or commands that reveal secrets. If more detailed unit/config inspection is essential, inspect locally and manually extract only non-secret fields; never publish the complete file.
+Replace aliases with the actual unit/PID locally. Do not use `systemctl cat`, full `ps aux`, `ps` with full arguments, `pstree -a`, `printenv`, `env` or commands that reveal secrets. If more detailed unit/config inspection is essential, inspect locally and manually extract only non-secret fields; never publish the complete file.
 
 ## 5. Crafty and Minecraft supervision relationship
 
@@ -123,6 +135,19 @@ Record:
 - Existing evidence from read-only process metadata, unit metadata, cgroups and existing logs. Redact log content that might contain player chat, IP addresses, credentials or tokens.
 
 **Do not restart Crafty or Minecraft to test coupling.** A read-only audit cannot prove what a restart would do if static evidence is inconclusive. Mark it **UNVERIFIED** and create a separate test-instance experiment. Never perform that experiment on production.
+
+### 5a. Crafty feature and configuration parity inventory
+
+Record what the current Crafty installation is actually configured to do, including:
+
+- Scheduled tasks (restart, backup, scheduled command), with schedule and enabled state.
+- Backup configuration: frequency, retention, destination alias and any pre-backup command (record command category/purpose, not secret arguments).
+- Number of Crafty accounts and role names only; no usernames or credentials.
+- API-key existence/count only; never values.
+- Notification webhook existence/type only; never URLs or tokens.
+- Number and type of server definitions, including stopped definitions.
+
+Do not change or trigger any task. This inventory supports the Crafty parity acceptance criterion.
 
 ## 6. Minecraft, Java and Fabric inventory
 
@@ -201,42 +226,102 @@ Inventory the actual contents of the existing mods/plugins list using the existi
 
 Do not assume a mod is installed based on earlier conversations or proposed features. Do not download, update, install, remove or launch anything.
 
-## 11. Dated resource and backup baseline
+## 11. Dated resource, player-activity and backup baseline
 
-### 11.1 Measurement rules
+### 11.1 Measurement rules and permitted sources
 
-- Prefer existing historical telemetry and naturally occurring workload.
-- Record idle samples with a timestamp and sample duration.
-- Record peak values only from an observed natural peak or existing historical metrics. Do not create load.
-- Record TPS/MSPT only from existing metrics/reports. Do not issue production console commands to obtain them.
-- Record the size and duration of an already completed backup from existing metadata/logs only.
-- Do not create, prune, verify, repair or restore backups for this audit.
-- If no reliable source exists, write **NOT OBSERVED** and explain why. Never manufacture a peak or fill missing values with estimates.
+Prefer existing historical telemetry and naturally occurring workload. Do not create load, request a peak, ask players to leave, or issue production console commands. TPS/MSPT are recorded only if an existing source already reports them. Vanilla Minecraft 1.20.1 has no built-in TPS command; if Spark or another existing source does not report TPS/MSPT, record **NOT OBSERVED**. That is acceptable and is not a blocker for closing issue #2. Any later measurement requiring new instrumentation belongs on a test instance or in a separately approved read-only soak.
 
-### 11.2 Results table
+Only `/proc`, `/sys/fs/cgroup` and existing telemetry may be sampled periodically. A small operator-side loop reading a few small files at each interval is acceptable; stop immediately if any degradation is observed. Do not install `sar`, `pidstat`, `perf` or any other tool. All sampling runs in the human operator's own session and is streamed to the terminal, never redirected to a production-host file.
 
-| Metric | Value | Unit | Timestamp/timezone | Source and method | Conditions/confidence |
+### 11.2 Measurement windows and quality grades
+
+All timestamps are UTC; local time may be recorded secondarily.
+
+| Window | Purpose | Minimum length | Sampling interval | Qualification |
+|---|---|---:|---:|---|
+| W0 snapshot | Point-in-time state at audit start and end | n/a | Once each | C |
+| W-idle | Lowest-activity baseline | 15 min continuous (90 samples) | 10 s | Idle only if zero players for the entire window |
+| W-active | Naturally occurring activity | 30 min | 10 s | Active; record player count per sample |
+| W-hist | Natural peak over time | 24 h (7 days preferred) | Existing telemetry granularity, e.g. 1 min | Peak is highest 1-min mean in the period, with player count at that time |
+
+If no zero-player window exists, label it **lowest observed activity (N players)**, never idle. Prefer one weekday and one weekend idle window; one is the minimum for audit completion. Do not wait for or induce a peak. If historical telemetry does not exist, peak is **NOT OBSERVED**.
+
+Quality grades: **A** = window requirement met; **B** = shorter window or coarser interval; **C** = single snapshot; **N/O** = not observed, with reason. Record sampler interval, sample count, missing samples and clock source for every figure.
+
+### 11.3 Per-sample fields and calculations
+
+Record, where available:
+
+- UTC timestamp and player count.
+- Minecraft cgroup `cpu.stat` (`usage_usec`, `nr_throttled`) and `memory.current` (plus `memory.peak` if present). Find the cgroup path from `/proc/PID/cgroup`.
+- If Minecraft shares Crafty's cgroup, use `/proc/PID/stat` `utime` + `stime` deltas for the Java process instead and state that method.
+- Process RSS from `/proc/PID/status` (`VmRSS`) only. Never read `/proc/PID/environ` or `/proc/PID/cmdline`.
+- Host: first line of `/proc/stat`, `MemAvailable` from `/proc/meminfo`, `/proc/loadavg`, and `/proc/pressure/{cpu,memory,io}` when present.
+- Network: `/proc/net/dev` byte counters at window start/end, using interface aliases and no addresses.
+
+CPU % = delta `usage_usec` divided by delta wall-clock microseconds. Report both percent of one core and percent of host capacity, plus mean, p95 and max. Memory: mean/max `memory.current`, with JVM RSS separately. Heap size is not observable without a tool; report only if an existing source provides it. Do not conflate host CPU/memory with Minecraft process CPU/memory.
+
+### 11.4 Results table
+
+| Metric | Value | Unit | UTC timestamp/window | Source and method | Quality/conditions |
 |---|---:|---|---|---|---|
-| Idle CPU | | % | | | |
-| Idle memory | | MiB/GiB | | | |
-| Peak CPU | | % | | | |
-| Peak memory | | MiB/GiB | | | |
+| Idle / lowest observed CPU | | % | | | |
+| Idle / lowest observed memory | | MiB/GiB | | | |
+| Natural peak CPU | | % | | | |
+| Natural peak memory | | MiB/GiB | | | |
 | TPS | | ticks/s | | | |
-| MSPT mean | | ms | | | |
-| MSPT p95 | | ms | | | |
-| Disk capacity | | GiB | | | |
-| Disk free | | GiB | | | |
+| MSPT mean / p95 | | ms | | | |
+| Host CPU / memory | | | | | |
+| Network RX/TX | | bytes | | | |
+| Disk capacity / free | | GiB | | | |
+| Inode use | | % | | | |
 | World/instance size | | GiB | | | |
-| Latest existing backup size | | GiB | | | |
-| Latest existing backup duration | | min | | | |
+| Latest existing backup size / duration | | GiB / min | | | |
 
-### 11.3 Measurement source notes
+### 11.5 Player activity (aggregates only)
 
-Describe whether each value came from a host metric, systemd/cgroup counter, existing Spark report, Crafty history, backup job metadata or another existing source. Note whether the sample was instantaneous, averaged, historical or unavailable.
+Players may remain online throughout the audit. Do not ask players to leave, announce an audit in-game, or schedule downtime. Player presence changes only how a measurement is labelled.
 
-Do not conflate host CPU/memory with the Minecraft process's CPU/memory. Distinguish panel/Crafty, Minecraft and other processes where evidence allows.
+Record only aggregate counts from an existing non-console source: Crafty status page, existing MCP status metadata view, or locally derived join/leave log counts. Do not run console commands. Record min/mean/max player count per window; maximum concurrent players and UTC time-of-day of busiest hour over available history (24 h, preferably 7 days); typical session length and distinct players per day only as counts. Record owner-reported usual play hours and acceptable future maintenance windows as **Reported**, not Verified.
 
-## 12. Consolidated service and access matrix
+Never record player names, UUIDs or IPs. If logs are used, derive counts locally and discard the source lines; do not copy raw log lines into chat, GitHub or the report.
+
+### 11.6 Backup posture
+
+From existing metadata only, record backup schedule, retention, destination alias (same disk / separate volume / off-box), age and size of newest backup, duration if available, and whether a restore has ever been tested. Mark restore testing **Reported** unless independently evidenced. Record whether any successful backup exists within the last 7 days. Do not create, prune, verify, repair or restore backups during this audit.
+
+### 11.7 Storage and I/O hygiene
+
+Prefer existing size figures. Traversing a large world with `du` creates real disk I/O and is not part of routine sampling. If a world-size figure is essential and unavailable elsewhere, record the gap first; use `du` only as an explicitly justified, single low-priority observation during low activity, with `ionice -c3 nice -n19`, and stop if impact is observed. Never run repeated scans.
+
+### 11.8 Historical event counts
+
+From existing logs/journal metadata, record counts only for Minecraft/Crafty restarts in the last 30 days, crash reports, OOM-kill events and unit failures. Do not publish log lines, player details, IPs or sensitive arguments. If log access is insufficient, mark **UNKNOWN**.
+
+## 12. Free-port and systemd/polkit readiness
+
+### 12.1 Free-port availability
+
+Without attempting to bind or connect, record all TCP and UDP listeners using `ss -lntu` (add `-p` only if permitted), summarized by purpose and bind scope (loopback / all interfaces). Also record `/proc/sys/net/ipv4/ip_local_port_range` and `/proc/sys/net/ipv4/ip_local_reserved_ports`.
+
+Record configured-but-not-listening ports from stopped Crafty server definitions, Nginx upstream metadata and unit references. Identify candidates for `PANEL-HTTP` (loopback only), `TEST-GAME` (test instance) and any second loopback service. A candidate is only provisionally free if it is not listening, not reserved, outside the ephemeral range and not referenced by any configuration observed. Do not open firewall or Oracle security-list rules. External exposure is an owner decision. Free-port status is point-in-time only and must be re-verified at deployment.
+
+### 12.2 systemd and polkit readiness
+
+A read-only audit establishes prerequisites, not viability. Polkit-scoped unit control must be proven on a test instance. Record:
+
+- systemd version and whether cgroup v2 controllers `cpu`, `memory`, `io`, `pids` are available in `/sys/fs/cgroup/cgroup.controllers`.
+- Whether `polkitd` is active, its version, whether rules use JavaScript `rules.d` or legacy `.pkla`, and existing rule filenames only.
+- Whether the relevant systemd polkit action IDs exist, using read-only `pkaction` output.
+- Whether Minecraft already has a systemd unit, its naming pattern, and whether a template name would collide.
+- Mandatory access control status (AppArmor on Ubuntu), or UNKNOWN if unreadable.
+- Whether the data filesystem supports ACLs, based on mount/filesystem metadata only; do not create test files.
+- Host firewall flavor. If rules are unreadable without privilege, record UNKNOWN. Port exposure requires both cloud security-list and host firewall policy.
+
+Do not infer polkit viability from version or action IDs alone. No rules or units are to be created or changed during this audit.
+
+## 13. Consolidated service and access matrix
 
 | Component/identity | Runs as | Reads | Writes | Controls | Evidence/confidence |
 |---|---|---|---|---|---|
@@ -260,11 +345,28 @@ For every unresolved point, record:
 | Browser UI/Crafty access gate | | | | Owner decision issue #5 | Yes |
 | Remote MCP connector ingress | | | | Verify supported auth and official egress guidance at deployment | |
 | Shared file ownership | | | | Isolated permissions spike #8 | |
-| Installed command set | | | | Confirmed mod inventory | |
+| Installed mod list | | | | Confirmed installed-mod inventory only; command classification belongs to issue #7 | |
 
 Do not implement any mitigation during the baseline audit. Create follow-up issues for newly discovered work.
 
-## 14. Completion checklist
+## 14. Stop-and-escalate triggers
+
+**Stop** means cease audit items touching the affected area, read no further content of the affected file, and change nothing. Preserve evidence as metadata only. **Escalate** means notify the owner immediately out of band, not in GitHub comments or AI chat. The issue receives only a status line such as `STOP S-2 triggered, owner notified`; details stay off GitHub and chat.
+
+| ID | Trigger | Severity | Required response |
+|---|---|---|---|
+| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only after file metadata passes S-2; never read `rcon.password`. Owner decides mitigation separately. |
+| S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. Treat as potentially exposed. Permission repair and rotation require separate owner approval. |
+| S-3 | MCP bridge SSH identity appears root-equivalent: privileged account, passwordless sudo, or no restrictive `command=`, `from=`, or `restrict` options | High | Record metadata and escalate. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
+| S-4 | Signs of compromise/misuse: unrecognized listeners/users, unfamiliar units/timers/cron/authorized keys, unexplained high-CPU processes or auth-log anomalies | Critical | Stop non-essential audit activity. Do not clean up or kill anything. Preserve evidence and treat host as possibly compromised. |
+| S-5 | Crafty or another management UI listens directly on a public interface, bypassing Nginx/TLS | High | Record and escalate; feeds owner decision #5. Make no changes. |
+| S-6 | Disk or inodes at least 90% used; recent Java OOM kills; no successful backup in 7 days or backups only on same disk/volume; TLS certificate expires within 14 days or renewal is failing; clock unsynchronized | High | Record and notify owner the same day. Remediation is a separate approved task. |
+| S-7 | Audit causes impact (lag, errors, player reports), or operator cannot tell whether a command is read-only | n/a | Stop and ask. Never run a command just to discover what it does. |
+| S-8 | A secret value is displayed or pasted anywhere outside the operator's terminal (chat, issue, PR, log, clipboard manager) | Critical | Stop. Treat secret as compromised; rotation requires owner approval. Remove the pasted text where possible and record only that an incident occurred. |
+
+Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner. Add an escalation record to the private audit report: trigger ID, UTC time, item alias, evidence class (metadata / owner-reported), who was notified and how, owner's decision and follow-up issue. Resume only with the owner's explicit go-ahead for that specific item.
+
+## 15. Completion checklist
 
 - [ ] Audit timestamp, operator and approved access path recorded.
 - [ ] Host/OS/CPU/RAM/swap/cgroup/systemd/filesystem facts recorded or marked unknown.
@@ -278,8 +380,13 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 - [ ] Report contains no real hostnames, IPs, secrets, keys, tokens, player data or sensitive paths.
 - [ ] No production process, service, file, permission, configuration, backup or network state was changed.
 
-## 15. Report publication
+## 16. Report publication
 
-After review, save the sanitized findings under `docs/audits/` with a date in the filename. The report must preserve the distinction between verified evidence and owner-reported assumptions.
+Treat the audit report as sensitive even after redaction. Before committing it under `docs/audits/` with a date in the filename:
+
+- Run a secret scanner and a separate regex check for IPv4/IPv6 addresses and hostnames.
+- Have a second person or a fresh independent review pass inspect the diff.
+- Commit only to the private repository.
+- Preserve the distinction between verified evidence and owner-reported assumptions.
 
 This checklist itself is not evidence that the audit was performed. Do not mark issue #2 complete until the report is reviewed and all safety/acceptance criteria are satisfied.
