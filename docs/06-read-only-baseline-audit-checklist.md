@@ -46,21 +46,21 @@ Use only the already-authorized access path and permissions. Do not request broa
 
 ## 2.1 Mandatory configuration-read gate (S-2 takes precedence)
 
-**No configuration file may be read, parsed, searched, opened in a UI, or queried for individual keys until its filesystem metadata has been checked first.** This applies to every configuration source, including \`server.properties\`, Crafty configuration, Nginx virtual-host files, systemd unit/drop-in files, environment files, MCP bridge configuration, backup configuration and SSH authorization metadata files.
+**No configuration file may be read, parsed, searched, opened in a UI, or queried for individual keys until its filesystem metadata has been checked first.** This applies to every configuration source, including `server.properties`, Crafty configuration, Nginx virtual-host files, systemd unit/drop-in files, environment files, MCP bridge configuration, backup configuration and SSH authorization metadata files.
 
 Required order for each file:
 
 1. Identify the exact path locally. Do not open or preview its contents.
-2. Use \`stat\` to inspect owner, group, mode and file type. For a symlink, inspect the link and its resolved target and path components without reading file contents. If metadata cannot be safely established, record **UNKNOWN (metadata unavailable)** and do not read.
+2. Use `stat` to inspect owner, group, mode and file type. For a symlink, inspect the link and its resolved target and path components without reading file contents. If metadata cannot be safely established, record **UNKNOWN (metadata unavailable)** and do not read.
 3. Compare the metadata with S-2. A secret-bearing file triggers S-2 if group/other can read it or anyone other than its owner can write it. Treat an uncertain classification as **UNKNOWN** and do not read until the owner resolves it.
 4. If S-2 triggers for a file, that file is permanently off-limits for the remainder of this audit. **No later step, section, command, UI view or key-specific probe may read it.** Do not retry through another tool or account. Record only the alias, metadata finding and **STOP S-2** status; notify the owner out of band.
 5. Only if the metadata check clears S-2 may the minimum necessary non-secret fields be read, using an anchored/filtered read. Never read unrelated secrets from the same file.
 
-For \`server.properties\`, check metadata before any content access. If S-2 triggers, RCON enabled/bind/exposure status is **UNKNOWN (S-2 triggered)** unless the owner supplies that status separately from an approved source. Do not perform the \`enable-rcon\` or \`rcon.port\` read. The S-1 check never overrides or bypasses S-2.
+For `server.properties`, check metadata before any content access. If S-2 triggers, RCON enabled/bind/exposure status is **UNKNOWN (S-2 triggered)** unless the owner supplies that status separately from an approved source. Do not perform the `enable-rcon` or `rcon.port` read. The S-1 check never overrides or bypasses S-2.
 
 This gate applies equally to locally supplied summaries: the operator must establish that the source was safely inspected without bypassing S-2. A prior read, a known path, or a file's expected contents does not waive the gate.
 
-\`stat\` is a metadata check, not permission to read the file. Do not use \`cat\`, \`grep\`, \`sed\`, \`awk\`, \`nginx -T\`, a panel preview or any other content-reading method before the gate passes.
+`stat` is a metadata check, not permission to read the file. Do not use `cat`, `grep`, `sed`, `awk`, `nginx -T`, a panel preview or any other content-reading method before the gate passes.
 
 ## 3. Access path, operator and audit session record
 
