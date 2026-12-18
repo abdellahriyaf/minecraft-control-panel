@@ -334,7 +334,7 @@ Do not infer polkit viability from version or action IDs alone. No rules or unit
 
 Use capability summaries, not secret values or sensitive absolute paths.
 
-## 13. Unknowns, risks and decisions
+## 14. Unknowns, risks and decisions
 
 For every unresolved point, record:
 
@@ -349,7 +349,7 @@ For every unresolved point, record:
 
 Do not implement any mitigation during the baseline audit. Create follow-up issues for newly discovered work.
 
-## 14. Stop-and-escalate triggers
+## 15. Stop-and-escalate triggers
 
 **Stop** means cease audit items touching the affected area, read no further content of the affected file, and change nothing. Preserve evidence as metadata only. **Escalate** means notify the owner immediately out of band, not in GitHub comments or AI chat. The issue receives only a status line such as `STOP S-2 triggered, owner notified`; details stay off GitHub and chat.
 
@@ -366,7 +366,7 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 
 Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner. Add an escalation record to the private audit report: trigger ID, UTC time, item alias, evidence class (metadata / owner-reported), who was notified and how, owner's decision and follow-up issue. Resume only with the owner's explicit go-ahead for that specific item.
 
-## 15. Completion checklist
+## 16. Completion checklist
 
 - [ ] Audit timestamp, operator and approved access path recorded.
 - [ ] Host/OS/CPU/RAM/swap/cgroup/systemd/filesystem facts recorded or marked unknown.
@@ -380,7 +380,7 @@ Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner.
 - [ ] Report contains no real hostnames, IPs, secrets, keys, tokens, player data or sensitive paths.
 - [ ] No production process, service, file, permission, configuration, backup or network state was changed.
 
-## 16. Report publication
+## 17. Report publication
 
 Treat the audit report as sensitive even after redaction. Before committing it under `docs/audits/` with a date in the filename:
 
