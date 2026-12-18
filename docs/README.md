@@ -12,6 +12,7 @@ These documents are the Claude-led design input that the brief requires *before*
 | [03-architecture.md](03-architecture.md) | Components, process and user layout, the Fabric bridge mod protocol, data model, backups, metrics, migration and rollback |
 | [04-security-model.md](04-security-model.md) | Assets, threat model, authentication, RBAC matrix, MCP/AI controls, host hardening, audit |
 | [05-decisions.md](05-decisions.md) | Decision log: every major technical choice, the alternatives, the trade-offs, and what would make us revisit it |
+| [06-read-only-baseline-audit-checklist.md](06-read-only-baseline-audit-checklist.md) | Read-only inspection procedure for the host, Crafty, Minecraft, MCP bridge, permissions, network and dated baseline measurements (issue #2) |
 
 ## The five decisions that matter most
 
@@ -29,7 +30,7 @@ These documents are the Claude-led design input that the brief requires *before*
 
 ## Decisions needed from the project owner
 
-Recommendations are in spec §8. In short: Owner-only first release with RBAC in the data model from day one; keep Crafty as fallback until acceptance criteria pass; **make the GitHub repo private before any configuration, hostnames or tokens are committed** (it is public today). The Go/Svelte stack is a provisional direction until a small prototype meets the measured resource and bundle budgets.
+Recommendations are in spec §8. In short: Owner-only first release with RBAC in the data model from day one; keep Crafty as fallback until acceptance criteria pass; **make the GitHub repo private before any hostnames, paths, token formats or configuration are committed**. The Go/Svelte stack is a provisional direction until a small prototype meets the measured resource and bundle budgets.
 
 ## Follow-up design deliverables (before implementation freeze)
 
