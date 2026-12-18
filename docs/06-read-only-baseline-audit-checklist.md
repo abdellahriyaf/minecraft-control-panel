@@ -35,12 +35,32 @@ This is a read-only audit.
 
 **Secret handling:**
 
+- Apply §2.1 before every configuration-file content read. A file that triggers S-2 is not eligible for a later filtered read, even if a later section requests only a non-secret key.
+
 - Never print or export environment variables, raw service environments, credentials, tokens, passwords, private-key contents, cookies or complete secret-bearing configuration.
 - Avoid commands that dump complete process arguments or full configuration files.
 - Record only the secret's presence, type, storage mechanism/location alias, owner and permissions. Never record its value, fingerprint or reusable fragment.
 - If a command unexpectedly emits sensitive material, stop capturing, do not paste it into chat or GitHub, and report only that the output was redacted.
 
 Use only the already-authorized access path and permissions. Do not request broader access or escalate privileges to complete a checklist item. A missing permission means **unknown**, not permission to work around it.
+
+## 2.1 Mandatory configuration-read gate (S-2 takes precedence)
+
+**No configuration file may be read, parsed, searched, opened in a UI, or queried for individual keys until its filesystem metadata has been checked first.** This applies to every configuration source, including \`server.properties\`, Crafty configuration, Nginx virtual-host files, systemd unit/drop-in files, environment files, MCP bridge configuration, backup configuration and SSH authorization metadata files.
+
+Required order for each file:
+
+1. Identify the exact path locally. Do not open or preview its contents.
+2. Use \`stat\` to inspect owner, group, mode and file type. For a symlink, inspect the link and its resolved target and path components without reading file contents. If metadata cannot be safely established, record **UNKNOWN (metadata unavailable)** and do not read.
+3. Compare the metadata with S-2. A secret-bearing file triggers S-2 if group/other can read it or anyone other than its owner can write it. Treat an uncertain classification as **UNKNOWN** and do not read until the owner resolves it.
+4. If S-2 triggers for a file, that file is permanently off-limits for the remainder of this audit. **No later step, section, command, UI view or key-specific probe may read it.** Do not retry through another tool or account. Record only the alias, metadata finding and **STOP S-2** status; notify the owner out of band.
+5. Only if the metadata check clears S-2 may the minimum necessary non-secret fields be read, using an anchored/filtered read. Never read unrelated secrets from the same file.
+
+For \`server.properties\`, check metadata before any content access. If S-2 triggers, RCON enabled/bind/exposure status is **UNKNOWN (S-2 triggered)** unless the owner supplies that status separately from an approved source. Do not perform the \`enable-rcon\` or \`rcon.port\` read. The S-1 check never overrides or bypasses S-2.
+
+This gate applies equally to locally supplied summaries: the operator must establish that the source was safely inspected without bypassing S-2. A prior read, a known path, or a file's expected contents does not waive the gate.
+
+\`stat\` is a metadata check, not permission to read the file. Do not use \`cat\`, \`grep\`, \`sed\`, \`awk\`, \`nginx -T\`, a panel preview or any other content-reading method before the gate passes.
 
 ## 3. Access path, operator and audit session record
 
@@ -354,8 +374,8 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 
 | ID | Trigger | Severity | Required response |
 |---|---|---|---|
-| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only after file metadata passes S-2; never read `rcon.password`. Owner decides mitigation separately. |
-| S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. Treat as potentially exposed. Permission repair and rotation require separate owner approval. |
+| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only if the §2.1 metadata gate clears S-2. If S-2 triggers for `server.properties`, record **UNKNOWN (S-2 triggered)** and obtain the status from the owner through a separately approved source. Never read `rcon.password`. Owner decides mitigation separately. |
+| S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. The file is off-limits for every later step, including filtered/key-specific reads. Treat it as potentially exposed. Permission repair and rotation require separate owner approval. |
 | S-3 | MCP bridge SSH identity has privileged/root-equivalent account or passwordless sudo; or has unrestricted command execution because no forced-command or equivalent command restriction is present | High | Record the observed account and restriction metadata and escalate. Lack of an authorized_keys option alone is not proof of root equivalence; assess it with account privilege and other enforced controls. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
 | S-4 | Signs of compromise/misuse: unrecognized listeners/users, unfamiliar units/timers/cron/authorized keys, unexplained high-CPU processes or auth-log anomalies | Critical | Stop non-essential audit activity. Do not clean up or kill anything. Preserve evidence and treat host as possibly compromised. |
 | S-5 | Crafty or another management UI listens directly on a public interface, bypassing Nginx/TLS | High | Record and escalate; feeds owner decision #5. Make no changes. |
@@ -371,7 +391,7 @@ Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner.
 - [ ] Host/OS/CPU/RAM/swap/cgroup/systemd/filesystem facts recorded or marked unknown.
 - [ ] Crafty and Minecraft service/process relationship documented without restarting either.
 - [ ] Java, Minecraft, Fabric and installed mod versions recorded.
-- [ ] Data paths, ownership, groups, modes and ACLs summarized using aliases.
+- [ ] Data paths, ownership, groups, modes and ACLs summarized using aliases; every configuration-file read passed the §2.1 metadata-first gate, and no S-2-triggered file was read afterward.
 - [ ] Nginx, firewall, Oracle exposure, listener and RCON state summarized without sensitive values.
 - [ ] Existing MCP bridge tools and SSH identity reach documented without secret/key disclosure.
 - [ ] Idle/peak CPU and memory, TPS/MSPT, disk and backup metrics recorded with timestamps or marked not observed.
