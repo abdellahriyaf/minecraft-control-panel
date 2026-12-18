@@ -1,6 +1,6 @@
 # 04 — Security Model
 
-**Status:** Draft v0.1 · **Date:** 2026-12-18
+**Status:** Draft v0.2 · **Date:** 2026-12-18
 Scope: the panel, the bridge mod, host integration, backups and the MCP/AI interface. Hostnames, tokens and paths are placeholders; nothing here was verified against the live host.
 
 ## 1. Security goals
@@ -46,7 +46,7 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 - **Brute force:** per-account and per-IP exponential back-off, uniform error messages, alerts on repeated failures. Nginx rate-limits `/auth/*`.
 - **Step-up:** for T3+ actions, re-verify a second factor within the last N minutes; the UI shows what is about to change.
 - **API/MCP tokens:** random 256-bit, shown once, stored only as a hash; bound to a role and tool-group scope; expiry (default ≤ 90 days), rotation, last-used tracking, optional source-IP allowlist, instant revocation. Never accepted in a query string. Tokens never grant step-up; they cannot approve their own proposals.
-- **OAuth 2.1 for MCP (P4):** panel acts as an OAuth resource server per the MCP authorization spec: Protected Resource Metadata (RFC 9728), PKCE, resource indicators (RFC 8707) with **audience validation**, no token passthrough, short-lived access tokens, rotated refresh tokens. A consent screen maps the connector to a user; effective rights = user's role ∩ granted scopes.
+- **OAuth 2.1 for MCP (M5):** panel acts as an OAuth resource server per the MCP authorization spec: Protected Resource Metadata (RFC 9728), PKCE, resource indicators (RFC 8707) with **audience validation**, no token passthrough, short-lived access tokens, rotated refresh tokens. A consent screen maps the connector to a user; effective rights = user's role ∩ granted scopes.
 
 ## 5. Authorization (RBAC)
 
@@ -60,8 +60,8 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 | T0 | Read, non-sensitive | status, metrics, mod list | Authenticated |
 | T1 | Read, sensitive | logs, files, inventories, player IPs | Specific permission, redaction, audit |
 | T2 | Low/medium-impact write | kick, whitelist, schedule edit, safe commands, config edit | Permission + audit + confirmation dialog |
-| T3 | High-impact / destructive | restart or stop with players online, restore, delete files/worlds, inventory edit, mod install, arbitrary console command | Permission + **step-up** + forced backup where relevant + audit; via MCP always needs human approval |
-| T4 | Trust-root | manage users/roles/tokens, security settings, change polkit/helper config, op/deop | **Owner only**, step-up, never available through MCP |
+| T3 | High-impact / destructive | `whitelist off`, `give`, `gamemode`, `tp`, restore, delete files/worlds, inventory edit, mod install | Permission + **step-up** + forced backup where relevant + audit; via MCP always needs human approval |
+| T4 | Trust-root / internal-control commands | `op`/`deop`, `save-off`/`save-on`, manage users/roles/tokens, security settings, change polkit/helper config | **Owner only** for trust-root actions; use dedicated typed services, never the generic console route; step-up; never available through MCP as an executable action. A typed server-power operation is separately authorized at T2/T3 by online-player state. |
 
 ### 5.3 Permission matrix (default roles; ✓ allowed, ◐ conditional, — denied)
 
@@ -71,7 +71,7 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 | `metrics.view` (T0) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `console.read` (T1) | ✓ | ✓ | ✓ | ✓ | — | ◐ redacted | ◐ redacted |
 | `console.exec.safe` (T2) | ✓ | ✓ | ✓ | ◐ allowlist | — | — | propose |
-| `console.exec.any` (T3) | ✓ | ✓ | ◐ | — | — | — | propose |
+| `console.exec.advanced` (T3 only; excludes T4) | ✓ | ✓ | ◐ explicit T3 allowlist | — | — | — | propose T3 only |
 | `server.power` start (T2) | ✓ | ✓ | ✓ | — | — | — | propose |
 | `server.power` stop/restart (T3 if players online) | ✓ | ✓ | ✓ | — | — | — | propose |
 | `files.read` (T1) | ✓ | ✓ | ◐ scoped | ◐ logs | — | ◐ scoped, redacted | ◐ scoped |
@@ -86,7 +86,7 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 | `players.pii` (T1) | ✓ | ✓ | — | ◐ | — | — | — |
 | `players.moderate` (T2) | ✓ | ✓ | ✓ | ✓ | — | — | propose |
 | `players.inventory.view` (T1) | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
-| `players.inventory.edit` (T3) | ✓ | ✓ | — | ◐ give/remove only | — | — | propose |
+| `players.inventory.edit` (T3) | ✓ | ✓ | — | — | — | — | propose |
 | `players.op` (T4) | ✓ | — | — | — | — | — | — |
 | `world.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `world.manage` (T3) | ✓ | ✓ | — | — | — | — | propose |
@@ -94,12 +94,23 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 | `audit.read` (T1) | ✓ | ✓ | — | — | — | ◐ own actions | ◐ own actions |
 | `users.manage`, `tokens.manage`, `security.manage` (T4) | ✓ | — | — | — | — | — | — |
 
-\*"AI operator" can create pending actions only; execution requires human approval. "Propose" is never auto-approved.
+\*"AI operator" can create pending actions only; execution requires human approval. "Propose" is never auto-approved. `◐` means the role is limited by an explicit action/command allowlist and cannot inherit broader access from another permission. The Operator's advanced-console entry permits only explicitly granted T3 commands; it never includes T4. Moderators can view inventories but cannot edit them in this release.
 
-### 5.4 Safeguards
+### 5.4 Console command classes and safeguards
+
+Generic console execution is not a blanket shell. The parser resolves the command tree and assigns the highest applicable tier before authorization. The command's tier is independent of the role's permission name.
+
+| Tier | Examples | Generic console policy |
+|---|---|---|
+| T2 | `list`, `say`, `kick`, `ban`, `pardon`, `whitelist add/remove`, and other individually reviewed moderation/safe commands | Requires `console.exec.safe` or a role-scoped allowlist; audit every invocation |
+| T3 | `whitelist off`, `give`, `gamemode`, `tp`, and other world/player-mutating commands | Requires `console.exec.advanced`, T3 step-up, and an explicit command allowlist; MCP may only propose |
+| T4 | `op`, `deop`, `save-off`, `save-on`, and commands that alter privilege or bypass typed server/backup workflows; raw `/stop` is also blocked on this route | Never accepted by the generic console endpoint, even for Owner/Admin. `op`/`deop` use the Owner-only player operation; save control is internal to the backup service. Server shutdown/restart must use the typed server-power service, which applies the separate T2/T3 online-player guard. |
+
+The parser must resolve nested execution paths (`execute run`, functions and equivalent indirection) and authorize the resolved command tree, not a string prefix or user-supplied alias. If an indirect command cannot be fully resolved before execution, reject it on the generic console route. `console.exec.advanced` is therefore not an alias for unrestricted console access.
+
 - The last Owner cannot be deleted, disabled or demoted through any path (UI, API, DB-level constraint, MCP).
 - Role changes, token creation and approvals are T4/T3 and audited with before/after.
-- Moderator command allowlist is configuration, validated against a parser (no argument smuggling, no `execute run <denied>` bypass — allowlist matches the *resolved* command tree, not a string prefix).
+- Moderator command allowlist is configuration, validated against the parser; no argument smuggling or `execute run <denied>` bypass is permitted.
 - Per-role file scopes are evaluated after path canonicalization.
 
 ## 6. Threat model (STRIDE-oriented)
@@ -109,45 +120,45 @@ Trust boundaries: Internet↔Nginx · Nginx↔panel (loopback) · panel↔bridge
 | T-01 | Credential stuffing / brute force | Public login | Argon2id, back-off, MFA, rate limits, alerts, optional IP allowlist or private-network access at Nginx |
 | T-02 | Session theft / CSRF | XSS, malware, cross-site requests | Strict CSP (no inline script), `__Host-` cookies, SameSite=Strict, CSRF tokens, short lifetimes, step-up for T3+ |
 | T-03 | **Stored XSS from player-controlled text** | Names, chat, signs, books, item names/lore, mod metadata rendered in UI | Treat all game text as data: escape by default, no `{@html}`, render item NBT through a safe formatter, sanitize Minecraft formatting codes, CSP |
-| T-04 | Path traversal / symlink / zip-slip | File manager, uploads, extraction, backups restore | Canonicalize + jail via kernel-enforced `RESOLVE_BENEATH` semantics (`os.Root`), reject symlinks out of jail, validate archive entries, size/count limits, deny-list for secrets |
+| T-04 | Path traversal / symlink / zip-slip | File manager, uploads, extraction, backups restore | Use Go `os.Root` or an equivalent dirfd-based boundary to block `..` and symlink escapes; explicitly account for documented limits (bind mounts, `/proc`, Unix device files, and operation-specific races); validate archive entries, file types, size/count limits and deny-listed secrets; prove behavior in the Linux file-jail spike before enabling writes |
 | T-05 | Arbitrary command execution on host | Any "run command" feature | **None exists.** Only fixed argv invocations (restic, polkit-scoped systemctl via D-Bus). No shell interpolation, no sudo, no SSH tool |
 | T-06 | Privilege escalation via polkit/systemd | Over-broad rules | Rule matches exact unit names and verbs only; reviewed and installed by root out of band; panel cannot edit it |
 | T-07 | RCON abuse | Exposed port + weak password | RCON disabled (or loopback-only with random secret if ever needed); bridge socket permissions instead; firewall verified in audit |
 | T-08 | Malicious/compromised mod | Supply chain; jar runs inside JVM | Hash verification from Modrinth metadata, quarantine + staged install, display of requested environment and deps, diff of manifest, no auto-update, boot test on test instance, rollback; **a mod is code execution — only install from trusted authors** |
 | T-09 | Bridge mod as attack surface | Local socket, malformed requests | Unix socket mode 0660 with dedicated group, per-session token file (0600), strict message schema/size limits, rate limits, no network listener, all handlers catch exceptions, kill-switch |
 | T-10 | Inventory-edit abuse or corruption | Compromised moderator or bug | T3, step-up, CAS transactions, registry validation, NBT size limits, banned items, rate limit, audit before/after, undo window |
-| T-11 | **Prompt injection into the AI agent** | Player chat, signs, log lines, mod descriptions, file contents returned by tools | Tool outputs wrapped and labelled as untrusted data; size caps and field-level redaction; **no mutating tool executes without out-of-band human approval**; approval screen shows the concrete action and diff, not the model's prose; per-token rate limits; unusual-sequence alerts |
+| T-11 | **Prompt injection into the AI agent** | Player chat, signs, log lines, mod descriptions, file contents returned by tools | Tool outputs wrapped and labelled as untrusted data; default MCP log output excludes raw chat/player-message payloads; structured field redaction and size caps; **no mutating tool executes without out-of-band human approval**; approval screen shows concrete action, current live state and diff; preconditions are re-evaluated at execution; per-token rate limits; unusual-sequence alerts |
 | T-12 | Token leakage (bearer in logs, URLs, chat) | Misconfiguration, screenshots | Header-only, hashed at rest, redaction in logs, short expiry, rotation, secret-scanning in CI, scoped tokens limit blast radius |
 | T-13 | Confused deputy / token passthrough | MCP server calling other services with client tokens | Audience-bound tokens; panel never forwards client tokens; outbound calls (Modrinth) carry no user credentials |
 | T-14 | Backup theft or tampering | Repo access, ransomware | Client-side encryption (restic), key stored separately (not in the instance dir or repo), off-box destination with **write-only/append-only or versioned** credentials, periodic integrity checks, tested restores |
-| T-15 | Audit log tampering | Attacker with panel access | Hash-chained rows, periodic chain head export off-box, panel has no "delete audit" permission; DB file readable only by `mcpanel` |
+| T-15 | Audit log tampering | Attacker with panel access | Hash-chained rows; export the chain head to off-box immutable storage every 5 minutes and immediately after every T3/T4 event; queue exports during outages and alert if the latest successful export is more than 15 minutes old; panel has no "delete audit" permission; DB file readable only by `mcpanel` |
 | T-16 | Denial of service | Request floods, huge uploads, log spam, expensive operations | Nginx limits, request size caps, per-user concurrency limits on heavy jobs (backup, map render), bounded buffers, `MemoryMax`/`CPUQuota` on panel |
 | T-17 | Panel dependency CVEs | Third-party libraries | Minimal dependencies, pinned versions, `govulncheck` and SBOM in CI, quick patch path, no runtime package managers |
-| T-18 | Legacy bridge / Crafty exposure during migration | Old bearer token, SSH tool, Crafty UI | Inventory in the baseline audit; rotate old token; restrict Crafty to loopback/VPN or IP allowlist; decommission SSH tool |
+| T-18 | Legacy bridge / Crafty exposure during migration | Old bearer token, SSH tool, Crafty UI | Inventory in the baseline audit; rotate old token; keep Crafty behind the same required private-network or source-IP gate as the new panel; decommission SSH tool |
 | T-19 | Privacy leakage | IPs in logs/AI output | `players.pii` permission, default redaction in UI/MCP, retention limits on session history |
 | T-20 | Time-of-check/time-of-use on files | Concurrent writes during restore/edit | Instance-level job lock, exclusive locks, staged swaps, optimistic concurrency (`If-Match` hashes) on file saves |
 
 ## 7. Host and data protection
 
-- **Network:** only Nginx is public; panel on `127.0.0.1`; Minecraft game port as today; RCON closed; verify Oracle security list *and* host firewall in the audit. Optional extra gate in front of the panel: IP allowlist, private overlay network, or an identity-aware proxy — a recommendation for the owner to decide, not a requirement.
+- **Network launch gate:** before the first release with mutating features, the Owner must explicitly choose and the baseline audit must verify an access gate for **both the panel and Crafty**: preferably a private overlay network, or an explicit source-IP allowlist at Nginx/firewall. Until that decision is recorded and verified, keep both management UIs unavailable from the public internet. Only Nginx may accept public traffic; the panel itself remains on `127.0.0.1`; the Minecraft game port remains as today; RCON stays closed. Verify the Oracle security list, host firewall, reverse-proxy routes and direct app listeners in the audit.
 - **TLS:** keep existing TLS; HSTS, modern ciphers, `Referrer-Policy`, `X-Content-Type-Options`, `frame-ancestors 'none'`, strict CSP.
 - **Secrets:** systemd credentials or root-owned 0600 files; never in env dumps, DB plaintext, logs, MCP output or git. `server.properties` secrets (e.g. RCON password) are masked in UI/MCP and writeable but not readable.
-- **Filesystem:** instance dir group-writable only by the intended group; panel state dir 0700; no world-writable paths; panel binary root-owned and read-only.
+- **Filesystem:** use `mcdata` for shared read access; set `UMask=0027` (or equivalent) on both units so new files are group-readable but not group-writable by default. Grant `mcpanel` write access only through explicit per-directory ACLs on approved paths, with default ACLs for descendants where needed. Keep panel state 0700, avoid world-writable paths, and keep the panel binary root-owned/read-only. Verify files created by both services and restic access during the test-instance audit.
 - **Backups:** restic repo password in a separate secret; at least one copy of the key stored by the Owner offline; off-box target with credentials that cannot delete (or with versioning/object lock); restore drills are part of the acceptance criteria.
 - **Updates:** signed/verified release artifacts, checksum verification of restic and any downloaded binary, staged panel upgrades with automatic DB backup and rollback.
 
 ## 8. Audit
 
-Fields: timestamp (UTC), actor (user/token), **source** (`ui`/`api`/`mcp`/`scheduler`/`system`), approver (if any), action, target (instance/player/file), parameters (redacted), before/after hashes or diffs, outcome, request id, client IP/UA. Hash chain: `hash_n = H(hash_{n-1} ∥ canonical_row)`; the chain head is exported periodically off-box; a verifier command reports breaks. Retention ≥ 12 months. Audit read is itself a permission; secrets never enter audit rows.
+Fields: timestamp (UTC), actor (user/token), **source** (`ui`/`api`/`mcp`/`scheduler`/`system`), approver (if any), action, target (instance/player/file), parameters (redacted), before/after hashes or diffs, outcome, request id, client IP/UA. Hash chain: `hash_n = H(hash_{n-1} ∥ canonical_row)`. Export the chain head to off-box immutable storage every 5 minutes and immediately after every T3/T4 event; queue exports during outages and alert if the latest successful export is more than 15 minutes old. A verifier command reports breaks. Retention ≥ 12 months. Audit read is itself a permission; secrets never enter audit rows.
 
 ## 9. MCP / AI controls (summary)
 
 1. **Read-only by default.** Token groups: `read` (status/metrics/logs/mods/players/backups list) and `propose`.
 2. **Propose → approve** out of band (architecture §4.5). The tool result tells the agent it is pending; it cannot self-approve; approval requires a human session and step-up for T3+; proposals expire (e.g. 15 min); the executed action must match the approved parameters hash exactly.
 3. **No arbitrary shell, SSH or free-form file write tools.** The old SSH tool is retired.
-4. **Redaction and framing:** secrets and PII removed server-side; log/file output capped in size and wrapped as untrusted content with a standard preface; no tool returns raw credentials.
+4. **Redaction and framing:** apply a documented server-side ruleset before data reaches MCP: remove bearer/API tokens and authorization headers; redact values of known secret-bearing config keys and credential fields; redact IPv4/IPv6 addresses in join/leave log records unless a separately authorized `players.pii` use case explicitly requires them; never return raw chat/player-message lines through the default MCP log tool. Do not claim arbitrary secrets typed into free-form chat can be reliably detected. Cap output, label all returned game/file/log content as untrusted, and never return raw credentials. Test join-line IPs, bearer tokens, known config secrets, and chat text containing credential-like strings before MCP read tools ship.
 5. **Rate limits and budgets** per token (calls/min, bytes/hour); automatic suspension and alert on anomalies.
-6. **Scoped OAuth** (P4) so Claude acts as a *user* with intersected permissions; tokens are audience-bound.
+6. **Scoped OAuth** (M5) so Claude acts as a *user* with intersected permissions; tokens are audience-bound.
 7. **Everything logged** with `source=mcp`, token id and tool name; "what has the AI done" is a first-class audit view.
 8. **Kill switch:** one toggle disables all MCP access immediately (Owner, T4).
 
@@ -164,13 +175,14 @@ Fields: timestamp (UTC), actor (user/token), **source** (`ui`/`api`/`mcp`/`sched
 
 - [ ] Repo private; secret scanning and pre-commit hooks enabled; no hostnames/tokens in git history.
 - [ ] Baseline audit complete: ports, firewall, RCON, Crafty exposure, old bridge token and SSH key scope documented.
+- [ ] Owner has selected and the audit has verified the required private-overlay or source-IP access gate for both panel and Crafty before any mutating release.
 - [ ] Old MCP bearer token rotated; SSH tool disabled in the new endpoint (and scheduled for removal in the old).
 - [ ] Panel runs as unprivileged user with systemd hardening; polkit rule limited to named units; verified by attempting forbidden operations.
 - [ ] Auth review: Argon2id params, session/cookie flags, CSRF, rate limits, MFA enforced for Owner.
 - [ ] Authorization tests: every route has a declared permission; negative tests per role; last-owner protection tested.
-- [ ] File-jail fuzzing: traversal, symlinks, race conditions, zip-slip.
+- [ ] File-jail fuzzing: traversal, symlinks, race conditions, zip-slip, bind mounts and special files; documented `os.Root` limitations tested on the target platform.
 - [ ] XSS test corpus using hostile player names, chat, signs, books, item NBT.
-- [ ] MCP red-team: prompt-injection strings in chat/logs; confirm no mutating action executes without human approval; token scope bypass attempts.
+- [ ] MCP red-team: prompt-injection strings in chat/logs; redaction tests for join-line IPs, bearer tokens, known config secrets and chat payloads; stale-proposal tests that change player/server state between proposal, approval and execution; confirm no mutating action executes without human approval; token scope bypass attempts.
 - [ ] Backup: encrypted, off-box, immutable/versioned credentials, test restore and disaster-recovery drill passed.
 - [ ] Audit chain verification works; head export configured.
 - [ ] Dependency scan, SBOM, pinned versions; release checksums verified.

@@ -1,19 +1,19 @@
 # 02 — Feature Comparison and Research Findings
 
-**Status:** Draft v0.1 · **Date:** 2026-12-18
+**Status:** Draft v0.2 · **Date:** 2026-12-18
 
 ## 1. Method and limits
 
 Desk research on 2026-12-18 from project documentation, repositories, changelogs and third-party comparisons. **No panel was installed or benchmarked.** Where I could not confirm a capability I mark it `?` rather than guess. Resource figures come from third-party write-ups and are indicative; our own baseline measurement of Crafty is a Phase 0 task.
 
-Legend: ✅ built in · ◐ partial / via add-on or workaround · ❌ not offered (as far as found) · ? not verified · 🎯 planned in this design (phase in parentheses).
+Legend: ✅ built in · ◐ partial / via add-on or workaround · ❌ not offered (as far as found) · ? not verified · 🎯 planned in this design (maturity tier in parentheses).
 
 ## 2. The panels, and what each does best
 
 ### Crafty Controller 4 (the incumbent)
 Python (Tornado) monolith, free/open source (GPL-3.0), Minecraft Java and Bedrock, native processes, no Docker. Reported idle footprint roughly 250–400 MB for the panel itself in a third-party comparison.
 - **Strengths to match:** per-server live console with searchable history; built-in file manager; scheduled tasks (backups, restarts, commands); one-click backups including a *run-command-before-backup* option (added in 4.0.20); granular, per-server role permissions so moderators can help "without root or sensitive credentials"; importing existing servers; one-compose-file install.
-- **Weaknesses:** heavy relative to a Go/Rust binary; generic (no live inventory/player editing, no mod lifecycle); console works through process stdin owned by the panel, so a panel restart is coupled to the game process lifecycle; no AI interface.
+- **Potential limitations to verify:** heavy relative to a small Go/Rust binary; generic rather than Fabric-aware. Whether console/process supervision couples a Crafty restart to the game process is **not verified** here and must be checked during the baseline audit; it is not stated as an established weakness. Live inventory editing, Fabric mod lifecycle depth, and an AI interface were not confirmed in the reviewed Crafty materials.
 
 ### Pterodactyl (and its fork Pelican)
 Panel (PHP/Laravel + MySQL/MariaDB + Redis) plus **Wings** (Go) per node, every server in a Docker container. Reported 1.5–2 GB RAM for panel + Wings idle; Docker mandatory on each node. Pelican (AGPL-3.0, Laravel/Filament, still beta as of the sources found) adds OAuth login, webhooks and a first-party plugin system.
@@ -48,35 +48,35 @@ Proprietary, paid license, 300+ games, no Docker (managed processes with resourc
 
 | Capability | Crafty 4 | Pterodactyl / Pelican | MCSManager | PufferPanel | AMP | **This design** |
 |---|---|---|---|---|---|---|
-| Idle footprint | ◐ ~250–400 MB (3rd-party) | ❌ ~1.5–2 GB+ (3rd-party) | ✅ ~100–200 MB (3rd-party) | ✅ small | ◐ heavier | 🎯 ≤ 50 MB (P0) |
+| Idle footprint | ◐ ~250–400 MB (3rd-party) | ❌ ~1.5–2 GB+ (3rd-party) | ✅ ~100–200 MB (3rd-party) | ✅ small | ◐ heavier | 🎯 ≤ 50 MB (M1) |
 | Runtime dependencies | Python | PHP, DB, Redis, Docker | Node.js | none (Go) | .NET/proprietary stack | 🎯 none beyond the binary + restic + Java |
 | Single static ARM binary | ❌ | ❌ | ❌ | ✅ | ❌ | 🎯 |
-| Web console | ✅ | ✅ | ✅ | ✅ | ✅ | 🎯 (P1) |
-| Console independent of panel lifecycle | ? | ✅ (container) | ? | ? | ? | 🎯 systemd-owned process (P1) |
-| File manager + editor | ✅ | ✅ | ✅ | ✅ | ✅ | 🎯 with versioned saves & path jail (P1) |
-| Schedules | ✅ | ✅ | ✅ | ✅ | ✅ | 🎯 with warning ladder (P1) |
-| Backups | ✅ | ✅ (local, S3) | ✅ | ✅ | ✅ | 🎯 consistent, dedup, verified, test-restore (P1) |
-| Backup integrity checks + test restore | ? | ? | ? | ? | ? | 🎯 (P1) |
-| Off-box encrypted backups | ◐ | ✅ S3 | ? | ? | ◐ | 🎯 (P3) |
-| Per-server RBAC | ✅ | ✅ subusers | ✅ | ✅ | ✅ | 🎯 + path scopes + risk tiers (P1) |
-| 2FA / passkeys | ? | ✅ TOTP | ? | ◐ | ✅ | 🎯 TOTP + WebAuthn (P0) |
-| Tamper-evident audit log | ? | ◐ activity log | ? | ? | ◐ | 🎯 hash-chained (P0) |
-| Players-online guard on restart | ❌ | ❌ | ❌ | ❌ | ◐ | 🎯 (P1) |
-| Mod inventory (Fabric-aware) | ◐ file list | ❌ | ❌ | ❌ | ❌ | 🎯 (P0) |
-| Mod dependency/compat analysis | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 (P3) |
-| Mod update discovery/staged install | ❌ | ◐ egg scripts | ❌ | ❌ | ◐ | 🎯 (P3) |
-| Live player stats (pos/health/XP) | ◐ | ❌ | ◐ | ❌ | ◐ | 🎯 bridge (P2) |
-| **Inventory/ender-chest view** | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 (P2) |
-| **Safe live inventory editing** | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 CAS + undo (P2) |
-| TPS/MSPT from inside the server | ◐ via commands | ❌ | ❌ | ❌ | ◐ | 🎯 (P2) |
-| Spark / Chunky integration | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 (P3) |
-| Map | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 offline-rendered (P3) |
-| MCP / AI interface | ❌ | ❌ | ❌ | ❌ | ❌ | 🎯 read-only P0, propose/approve P4 |
-| Out-of-band approval for AI actions | n/a | n/a | n/a | n/a | n/a | 🎯 (P4) |
+| Web console | ✅ | ✅ | ✅ | ✅ | ✅ | 🎯 (M2) |
+| Console independent of panel lifecycle | ? | ? | ? | ? | ? | 🎯 systemd-owned process (M2) |
+| File manager + editor | ✅ | ✅ | ✅ | ✅ | ✅ | 🎯 with versioned saves & path jail (M2) |
+| Schedules | ✅ | ? | ? | ? | ? | 🎯 with warning ladder (M2) |
+| Backups | ✅ | ? | ? | ? | ? | 🎯 consistent, dedup, verified, test-restore (M2) |
+| Backup integrity checks + test restore | ? | ? | ? | ? | ? | 🎯 (M2) |
+| Off-box encrypted backups | ? | ? | ? | ? | ? | 🎯 (M4) |
+| Per-server RBAC | ✅ | ✅ subusers | ? | ? | ? | 🎯 + path scopes + risk tiers (M2) |
+| 2FA / passkeys | ? | ? | ? | ? | ? | 🎯 TOTP + WebAuthn (M1) |
+| Tamper-evident audit log | ? | ? | ? | ? | ? | 🎯 hash-chained (M1) |
+| Players-online guard on restart | ? | ? | ? | ? | ? | 🎯 (M2) |
+| Mod inventory (Fabric-aware) | ◐ file list | ? | ? | ? | ? | 🎯 (M1) |
+| Mod dependency/compat analysis | ? | ? | ? | ? | ? | 🎯 (M4) |
+| Mod update discovery/staged install | ? | ? | ? | ? | ? | 🎯 (M4) |
+| Live player stats (pos/health/XP) | ? | ? | ? | ? | ? | 🎯 bridge (M3) |
+| **Inventory/ender-chest view** | ? | ? | ? | ? | ? | 🎯 (M3) |
+| **Safe live inventory editing** | ? | ? | ? | ? | ? | 🎯 CAS + undo (M3) |
+| TPS/MSPT from inside the server | ? | ? | ? | ? | ? | 🎯 (M3) |
+| Spark / Chunky integration | ? | ? | ? | ? | ? | 🎯 (M4) |
+| Map | ? | ? | ? | ? | ? | 🎯 offline-rendered (M4) |
+| MCP / AI interface | ? | ? | ? | ? | ? | 🎯 read-only M1, propose/approve M5 |
+| Out-of-band approval for AI actions | ? | ? | ? | ? | ? | 🎯 (M5) |
 | Multi-node / multi-game | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ **non-goal** |
 | Container isolation | ❌ | ✅ | ◐ | ◐ | ❌ | ◐ systemd sandboxing instead (ADR-006) |
 
-"❌/?" for other panels reflects what I could not find in the sources reviewed; several may exist as plugins or newer releases. The point is the *direction*: generic panels optimize for breadth of games, which is exactly what we deliberately trade away for Minecraft depth.
+A `?` means the capability was not verified in the sources reviewed; it does **not** mean the product lacks it. Use `❌` only where the reviewed primary documentation explicitly establishes absence or a documented scope boundary. This matrix is intentionally conservative and should be revisited with source links before making comparative product claims.
 
 ## 4. Where we deliberately differ
 

@@ -1,18 +1,19 @@
 # 05 — Decision Log (ADRs)
 
-**Status:** Draft v0.1 · **Date:** 2026-12-18
+**Status:** Draft v0.2 · **Date:** 2026-12-18
 Format: Context → Options → Decision → Trade-offs → Revisit if. Status is **Proposed** until the owner approves this PR. Changing an accepted ADR requires a new ADR that supersedes it.
 
 ---
 
-## ADR-001 — Backend: Go, single static binary
-**Context.** One ARM VM where Java wants most of the RAM; target idle ≤ 50 MB; simple deployment; the brief proposes evaluating Go.
+## ADR-001 — Backend direction: Go, single static binary (provisional)
+**Context.** One ARM VM where Java wants most of the RAM; target idle ≤ 50 MB; simple deployment; the brief says the stack must be chosen against measured overhead.
 **Options.** Go · Rust · Node.js (TypeScript) · Python (as Crafty) · PHP (Pterodactyl).
-**Decision.** Go, `CGO_ENABLED=0`, cross-compiled for `linux/arm64`.
+**Provisional direction.** Prototype Go with `CGO_ENABLED=0`, cross-compiled for `linux/arm64`; this is not a frozen stack decision until measured on the target ARM environment.
 **Trade-offs.**
 - (+) Static binary, tiny runtime, mature stdlib HTTP/TLS/crypto, goroutines suit many streams, strong `systemd`/D-Bus libraries, official MCP SDK exists (maturity to confirm), fast iteration.
 - (−) Rust could idle slightly lower and has stronger compile-time guarantees; Go's GC adds a few MB and rare pauses (irrelevant here). Node/Python/PHP would cost 100 MB+ and a runtime to patch.
-**Revisit if.** Measured idle RSS or CPU misses budget with no cheap fix, or the MCP/OAuth library situation makes Go materially worse.
+**Validation gate.** Build a minimal static prototype (HTTP endpoint, SQLite access, one live stream) and measure idle/active RSS and CPU on the target ARM host against spec §3. Record toolchain and test conditions. Freeze Go only if the budgets pass or the Owner accepts a documented deviation; otherwise benchmark Rust before choosing.
+**Revisit if.** Measurements miss the budget with no cheap fix, or the MCP/OAuth library situation makes Go materially worse.
 
 ## ADR-002 — The panel does not own the Minecraft process
 **Context.** In Crafty-style designs the panel spawns the game, so a panel restart/crash/upgrade is coupled to the game.
@@ -32,15 +33,16 @@ Format: Context → Options → Decision → Trade-offs → Revisit if. Status i
 - (−) Pure-Go driver is slower than the C library (irrelevant at this write rate); one writer; no network access (not needed).
 **Revisit if.** Multi-node or heavy concurrent writes become a requirement (explicit non-goal today).
 
-## ADR-004 — Frontend: Svelte SPA, static assets embedded in the binary
-**Context.** Fast, light UI; mobile-friendly; no extra runtime.
+## ADR-004 — Frontend direction: Svelte SPA, embedded static assets (provisional)
+**Context.** Fast, light UI; mobile-friendly; no extra runtime; the compressed dashboard-route budget is ≤ 200 KB.
 **Options.** Svelte · React/Next · Vue · HTMX + server templates · Preact.
-**Decision.** Svelte 5 SPA compiled to static files and embedded via `go:embed`; heavy widgets lazy-loaded; no CDN dependencies.
+**Provisional direction.** Prototype a Svelte 5 route compiled to static files and embedded via `go:embed`; lazy-load heavy widgets and use no CDN dependencies. Do not freeze the frontend choice until its measured bundle passes spec §3.
 **Trade-offs.**
 - (+) Small bundles and runtime, simple deployment, strict CSP possible, good fit for live-updating UIs.
 - (−) Smaller ecosystem than React; contributor pool and AI-assisted coding familiarity are somewhat lower; an SPA needs care for SEO (irrelevant) and for XSS discipline (mitigated by escape-by-default rules).
 - HTMX would be even lighter but makes the console, charts and inventory editor awkward.
-**Revisit if.** Bundle budget can't be met or the team prefers React for velocity (cost: ~3–5× larger baseline bundle).
+**Validation gate.** Measure the compressed initial dashboard route in CI and confirm it is ≤ 200 KB; record the result. Freeze Svelte only if it passes or the Owner accepts a documented deviation. If it fails, compare a leaner Svelte configuration with HTMX/server-rendered alternatives; choose from measured output, not an assumed framework size.
+**Revisit if.** The measured bundle misses the budget or usability/accessibility tests fail.
 
 ## ADR-005 — Minecraft integration: server-side Fabric "bridge" mod
 **Context.** Live players, inventories, TPS and safe edits need access to in-memory game state; editing `.dat` files of online players is unsafe (the server overwrites them, or state diverges).
@@ -100,7 +102,7 @@ Format: Context → Options → Decision → Trade-offs → Revisit if. Status i
 ## ADR-011 — Authentication: local accounts with passkeys/TOTP; OAuth 2.1 only as an MCP resource server
 **Context.** Small user base; strong security; MCP spec expects OAuth 2.1 for HTTP transports.
 **Options.** Local only · external IdP (OIDC) · panel as OAuth server for MCP.
-**Decision.** Local accounts + WebAuthn/TOTP; static scoped tokens for MCP first (P0), OAuth 2.1 resource-server mode in P4. OIDC login for humans is deferred.
+**Decision.** Local accounts + WebAuthn/TOTP; static scoped tokens for MCP first (M1), OAuth 2.1 resource-server mode in M5. OIDC login for humans is deferred.
 **Trade-offs.**
 - (+) No external dependency; tight control; scoped tokens are quick to ship.
 - (−) We own account recovery and password storage; implementing an OAuth authorization server is real work (use a vetted library rather than hand-rolling).

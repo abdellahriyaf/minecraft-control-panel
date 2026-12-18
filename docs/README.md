@@ -1,6 +1,6 @@
 # Minecraft Control Panel — Design Documents
 
-**Status:** Draft v0.1 for review · **Date:** 2026-12-18 · **Stage:** Discovery and architecture (no application code exists yet)
+**Status:** Draft v0.2 for review · **Date:** 2026-12-18 · **Stage:** Discovery and architecture (no application code exists yet)
 **Source of truth for scope:** the project brief in Notion ("Minecraft Control Panel — Crafty Replacement").
 
 These documents are the Claude-led design input that the brief requires *before* any implementation starts.
@@ -16,7 +16,7 @@ These documents are the Claude-led design input that the brief requires *before*
 ## The five decisions that matter most
 
 1. **The panel never owns the Minecraft process.** Minecraft runs as its own `systemd` unit; the panel is a controller, so a panel crash, upgrade or compromise cannot take the world down. (ADR-002)
-2. **One static Go binary + SQLite + a Svelte SPA embedded in it.** No Python/PHP/Node runtime, no Redis, no MySQL, no Docker. (ADR-001, 003, 004)
+2. **Provisional stack direction: Go + SQLite + an embedded Svelte SPA.** The Go and Svelte choices remain provisional until a target-ARM prototype meets the measured resource and compressed-bundle budgets. (ADR-001, 003, 004)
 3. **A small server-side Fabric mod ("bridge") is the only way live player and inventory data is read or written.** Never edit `playerdata/*.dat` for a player who is online. Edits use compare-and-swap so they cannot clobber what the player just did. (ADR-005)
 4. **No RCON, no SSH-as-a-tool, no sudo.** Service control goes through `systemd` + a polkit rule scoped to named units. (ADR-006)
 5. **AI actions are *proposed* by the agent and *approved* by a human in the panel UI**, out of band. An in-band `confirm: true` flag is not a control, because the model can set it itself. (ADR-009)
@@ -29,7 +29,16 @@ These documents are the Claude-led design input that the brief requires *before*
 
 ## Decisions needed from the project owner
 
-Recommendations are in spec §8. In short: admin-only first release with RBAC in the data model from day one; keep Crafty as fallback until acceptance criteria pass; **make the GitHub repo private before any configuration, hostnames or tokens are committed** (it is public today).
+Recommendations are in spec §8. In short: Owner-only first release with RBAC in the data model from day one; keep Crafty as fallback until acceptance criteria pass; **make the GitHub repo private before any configuration, hostnames or tokens are committed** (it is public today). The Go/Svelte stack is a provisional direction until a small prototype meets the measured resource and bundle budgets.
+
+## Follow-up design deliverables (before implementation freeze)
+
+- Specify the Fabric bridge wire protocol: handshake, message types, error codes, version negotiation, compatibility policy and failure behavior.
+- Add a tool-by-tool MCP catalog showing arguments, output/redaction, required permission, risk tier, and whether each existing bridge tool is retained, replaced or retired.
+- Define the audit event taxonomy and the versioned API endpoint list, including request/response schemas and permission requirements.
+- Resolve the remaining host access-gate decision for panel and Crafty before any mutating release.
+
+These are intentionally not invented in this documentation fixup; they remain design work, not implementation tasks.
 
 ## Review workflow
 

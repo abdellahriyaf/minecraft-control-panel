@@ -1,6 +1,6 @@
 # 03 — Proposed Architecture
 
-**Status:** Draft v0.1 · **Date:** 2026-12-18
+**Status:** Draft v0.2 · **Date:** 2026-12-18
 Rationale and alternatives for each choice are in [05-decisions.md](05-decisions.md) (ADR numbers in parentheses). Names, paths and ports below are **illustrative placeholders**; final values come from the baseline audit.
 
 ## 1. Context
@@ -57,13 +57,13 @@ No Redis, no MySQL/Postgres, no message broker, no Docker, no Node/Python/PHP at
 
 | Identity | Can do | Cannot do |
 |---|---|---|
-| `mcpanel` | Read/write panel state dir; read instance dir; write only allowed subpaths of the instance dir (via group `mcdata` with setgid dirs); control *named* systemd units through polkit; connect to the bridge socket | sudo, shell, bind <1024, write outside its dirs, read other users' homes, read Crafty secrets |
+| `mcpanel` | Read/write panel state dir; read instance data through `mcdata`; write only approved instance subpaths through explicit per-path ACLs; control *named* systemd units through polkit; connect to the bridge socket | sudo, shell, bind <1024, write outside its dirs/ACLs, read other users' homes, read Crafty secrets |
 | `minecraft` | Run the game; write instance dir | Read panel DB, secrets, or backup repo keys |
 | root | Owns units and polkit rules (installed once by the admin, not by the panel) | — |
 
 Systemd hardening for the panel unit (no code here, just the intent): `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `ReadWritePaths` limited to panel state + instance dir, empty `CapabilityBoundingSet`, `RestrictAddressFamilies` to unix/inet, `SystemCallFilter=@system-service`, `MemoryMax` and `CPUQuota` safety caps. Hardening for the game unit is **tested separately** (JVM tolerates less than a typical service); stricter settings are added only after soak tests.
 
-Honest limitation: a file manager needs write access to the instance dir, so a compromised panel could damage worlds. Mitigations: path jail with `openat2`-style resolution (Go's `os.Root`), deny-lists, role-scoped paths, mandatory versioned copies, immutable off-box backups (security model §7).
+Honest limitation: a file manager needs write access to the instance dir, so a compromised panel could damage worlds. Candidate path boundary: Go's `os.Root` (or an equivalent dirfd-based API) to prevent `..` and symlink escapes. Go documents that `os.Root` does **not** block bind-mount traversal, `/proc` special files, or Unix device files; additional mount/layout controls and explicit file-type checks are therefore required. Do not describe this as `openat2(RESOLVE_BENEATH)` equivalence. Validate the exact Go version, kernel, operation set, symlink behavior, concurrent-rename behavior, bind mounts, special files and archive extraction in a dedicated spike. See [Go's os.Root design notes](https://go.dev/blog/osroot) and [the os package contract](https://pkg.go.dev/os#Root). Other mitigations: deny-lists, role-scoped paths, mandatory versioned copies and immutable off-box backups (security model §7).
 
 ## 4. Key data flows
 
@@ -98,13 +98,14 @@ Never: write `playerdata/*.dat` for an online player; edit while the server is m
 
 ### 4.3 Backup
 1. Panel acquires an instance-level job lock; checks free disk and players-online policy.
-2. `bridge.save_off()` → `save-all flush` (bounded wait) → **watchdog armed in the mod**: if the panel does not confirm within *T* seconds the mod runs `save-on` by itself.
-3. Panel runs restic under a transient systemd scope with `Nice`, `IOWeight`, `CPUQuota`; backs up the selected scope.
-4. `bridge.save_on()` always runs in a `finally` path; failure to re-enable saves raises a critical alert.
-5. Record snapshot id, size, duration, file counts; schedule an integrity check (`restic check`, with a rotating `--read-data-subset`) and a periodic **test restore** into a scratch dir with a lightweight sanity check (level.dat parses, region files readable).
-6. Retention (`forget --prune`) runs separately, never in the same window as a restore, and keeps the last *N verified* snapshots.
+2. Before the backup, maintain an inventory of persistent state owned by installed mods: world-region data, files under the instance, and any external stores (for example, a separate permissions database).
+3. `bridge.save_off()` → `save-all flush` (bounded wait) → **watchdog armed in the mod**: if the panel does not confirm within *T* seconds the mod runs `save-on` by itself. This quiesces vanilla world saves; it does **not** automatically quiesce external mod databases or arbitrary mod-owned files.
+4. Panel runs restic under a transient systemd scope with `Nice`, `IOWeight`, `CPUQuota`; backs up the selected scope. For each external store, use a documented mod-specific quiesce hook or database-native consistent dump. Otherwise mark that store best-effort/inconsistent or exclude it from the consistent set; never label the entire instance consistent by implication.
+5. `bridge.save_on()` always runs in a `finally` path; failure to re-enable saves raises a critical alert.
+6. Record snapshot id, size, duration, file counts and a per-store consistency result; schedule an integrity check (`restic check`, with a rotating `--read-data-subset`) and a periodic **test restore** into a scratch dir with a lightweight sanity check (`level.dat` parses, region files readable, mod-specific checks where available).
+7. Retention (`forget --prune`) runs separately, never in the same window as a restore, and keeps the last *N verified* snapshots.
 
-If the server is stopped, step 2 and 4 are skipped (files are quiescent).
+If the server is stopped, the bridge save-control steps (3 and 5) are skipped because the files are quiescent; the mod-state inventory and backup consistency checks still apply.
 
 ### 4.4 Restore
 Dry-run listing → automatic pre-restore snapshot of current state → server stopped (with players-online guard) → restore into a **staging dir on the same filesystem** → verify → atomic rename swap, old dir kept until the operator confirms the server boots and a retention timer elapses → rollback = swap back.
@@ -123,7 +124,7 @@ sequenceDiagram
   P->>P: execute via same service layer, audit source=MCP, approver=H
   P-->>AI: (poll/notification) result
 ```
-The agent can neither approve nor skip approval; approval requires a browser session of a human with sufficient permission. Read-only tools execute immediately.
+The agent can neither approve nor skip approval; approval requires a browser session of a human with sufficient permission. The approval screen displays the current online-player list and relevant live server state, not only the proposal-time snapshot. At approval and again immediately before execution, the service re-checks the action's preconditions (including players-online policy, server state, token/session validity, required backup and target version). If any safety-relevant state changed, reject the stale proposal and require a fresh proposal; parameter-hash equality alone is not enough. Read-only tools execute immediately.
 
 ## 5. Data model (SQLite, WAL)
 
@@ -165,7 +166,7 @@ Read jars as ZIPs (no execution), parse `fabric.mod.json`, compute SHA-1/512, bu
 ## 11. Deployment, migration and rollback
 
 ### Layout (illustrative)
-`/opt/mcpanel/` binary (root-owned, read-only) · `/var/lib/mcpanel/` DB, keys, job state (0700) · `/srv/minecraft/<instance>/` game dirs (group `mcdata`, setgid) · `/etc/systemd/system/minecraft@.service` and `mcpanel.service` · `/etc/polkit-1/rules.d/` one rule for named units · Nginx vhost for the panel on its own hostname/path and ports.
+`/opt/mcpanel/` binary (root-owned, read-only) · `/var/lib/mcpanel/` DB, keys, job state (0700) · `/srv/minecraft/<instance>/` game dirs (group `mcdata`, setgid) · `/etc/systemd/system/minecraft@.service` and `mcpanel.service` · `/etc/polkit-1/rules.d/` one rule for named units · Nginx vhost for the panel on its own hostname/path and ports. Both service identities use the intended `mcdata` group for shared read access. Use `UMask=0027` (or equivalent) so newly created files are group-readable but not group-writable by default; grant the `mcpanel` user explicit access only through per-directory ACLs on approved writable paths, including default ACLs for descendants where needed. Verify files created by both services, restic reads, and panel writes during the test-instance audit; never use group-wide write access as a shortcut or world-writable permissions.
 
 ### Staged migration (never a big bang)
 1. **Parallel, read-only on production.** Panel runs beside Crafty with its own user and loopback port. It reads logs, mods, worlds and metrics; it does *not* start/stop the production server. Everything mutating is exercised on a **test instance** (copy of the world, different port, own unit).
@@ -205,3 +206,4 @@ Structured JSON logs to journald; no PII beyond usernames; log levels dynamic; i
 5. BlueMap (or alternative) offline render on 1.20.1 Fabric with this mod set.
 6. Polkit rule syntax for unit-name scoping on Ubuntu 24.04's polkit version.
 7. Nginx SSE and long-lived stream settings with the existing config.
+8. File-jail spike: test Go `os.Root` on the target Linux/Go versions for `..`, symlink escape, concurrent rename/race cases, bind mounts, `/proc`, device files, chmod/chown/chtimes, and archive extraction; document residual limits and mount restrictions before enabling file writes.
