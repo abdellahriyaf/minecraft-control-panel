@@ -16,7 +16,7 @@ Format: Context → Options → Decision → Trade-offs → Revisit if. Status i
 **Revisit if.** Measurements miss the budget with no cheap fix, or the MCP/OAuth library situation makes Go materially worse.
 
 ## ADR-002 — The panel does not own the Minecraft process
-**Context.** In Crafty-style designs the panel spawns the game, so a panel restart/crash/upgrade is coupled to the game.
+**Context.** Some panel designs launch the game as a child process, which can couple the panel lifecycle to the game lifecycle. Whether Crafty does this in the current deployment is unverified and must be checked in the read-only baseline audit.
 **Options.** (a) Panel as parent process · (b) tmux/screen · (c) Docker · (d) **systemd unit owned by the OS**.
 **Decision.** (d): `minecraft@<instance>.service`; the panel is a client of systemd.
 **Trade-offs.**

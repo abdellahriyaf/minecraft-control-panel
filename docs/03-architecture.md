@@ -37,7 +37,7 @@ flowchart LR
   P -. read-only until cutover .-> CR
 ```
 
-Key properties: only Nginx faces the internet; the panel listens on loopback; **no RCON**; the panel cannot run arbitrary commands or sudo; the game process is owned by systemd, not the panel.
+Key properties: only Nginx faces the internet; the browser UI and Crafty remain behind the management network gate; `/mcp` is a separate Nginx ingress with its own connector-source allowlist, scoped-token authentication and rate limits; the panel listens on loopback; **no RCON**; the panel cannot run arbitrary commands or sudo; the game process is owned by systemd, not the panel. Anthropic's current published outbound ranges (or a supported MCP tunnel) are used only for the remote connector route, never as the sole authentication control. See the security model's network launch gate and [Anthropic's official IP address documentation](https://platform.claude.com/docs/en/api/ip-addresses).
 
 ## 2. Components
 
@@ -160,7 +160,7 @@ Read jars as ZIPs (no execution), parse `fabric.mod.json`, compute SHA-1/512, bu
 ## 10. World, map and performance tools
 
 - World/datapack info read-only from files (`level.dat` NBT, directory scans) — no server needed.
-- Chunky and Spark are driven through the command path; Spark reports saved to file and rendered in-panel (avoids uploading world performance data to a public service).
+- Chunky and Spark are exposed only through typed, task-scoped wrappers with strict argument validation, explicit operation allowlists and resource guards; neither is passed through raw generic-console execution. Spark reports are saved to file and rendered in-panel (avoids uploading world performance data to a public service).
 - Map: external renderer run on a schedule as a transient low-priority unit, output served as static files behind panel auth; **no resident map process** (a resident renderer would cost RAM/CPU continuously). Whether BlueMap's CLI supports our exact 1.20.1 Fabric setup is a spike item.
 
 ## 11. Deployment, migration and rollback

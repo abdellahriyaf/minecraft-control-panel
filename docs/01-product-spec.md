@@ -69,7 +69,7 @@ Requirement maturity labels are **M1–M5**; they are deliberately distinct from
 |---|---|---|
 | CON-1 | Live log stream with backlog, search, level filters, colour; **zero cost when no viewer** | M1 |
 | CON-2 | Command execution via the bridge mod (no RCON), with parsed command classes: safe allowlist vs advanced T3; T4 commands are never exposed through the generic console route | M2 |
-| CON-3 | Command history, per-user, audited; command tier is assigned from the fully resolved command tree; `op`/`deop` and `stop` are T4 and use dedicated typed services, while `whitelist off` and other destructive commands are T3 | M2 |
+| CON-3 | Command history, per-user, audited; command tier is assigned from the fully resolved command tree; generic console blocks `op`, `deop`, `stop`, `save-off` and `save-on`; `op`/`deop` use Owner-only typed player operations, while LuckPerms `/lp` and other plugin permission-management commands remain unsupported and blocked; save control stays internal to the backup service, and server power uses the typed service with its online-player guard | M2 |
 | CON-4 | Fallback console path when the mod/server is down (systemd-journal/log tail; stdin socket if validated, ADR-006) | M2 |
 | CON-5 | Crash reports and `latest.log`/archived logs browser with download | M1 |
 
@@ -132,8 +132,8 @@ Requirement maturity labels are **M1–M5**; they are deliberately distinct from
 |---|---|---|
 | WLD-1 | World list: size, seed, dimensions, datapacks, `level.dat` summary (read-only NBT) | M1 |
 | WLD-2 | Datapack enable/disable/import with backup and explicit confirmation | M4 |
-| WLD-3 | Chunky: task status/progress, start/pause/cancel (through the command path), with resource guard | M4 |
-| WLD-4 | Spark: start/stop profiler, **save reports to file** (not the public upload), serve them inside the panel | M4 |
+| WLD-3 | Chunky: task status/progress and start/pause/cancel through a typed, task-scoped wrapper; no raw generic-console pass-through; enforce argument validation and resource guards | M4 |
+| WLD-4 | Spark: start/stop profiler and save reports to file (not public upload) through a typed, task-scoped wrapper; no raw generic-console pass-through; serve reports inside the panel | M4 |
 | WLD-5 | Map: scheduled **offline** render by an external mapper (BlueMap CLI or equivalent, compatibility to be verified for 1.20.1), served as static files behind panel auth; player markers from the bridge | M4 |
 | WLD-6 | Region/entity diagnostics: region-file stats read offline; hot-chunk/entity hot-spot views from Spark/bridge | M4 |
 | WLD-7 | Destructive world ops (reset dimension, delete chunks, replace world) behind step-up auth, forced backup, stopped server | M4 |
@@ -154,7 +154,7 @@ Requirement maturity labels are **M1–M5**; they are deliberately distinct from
 | MCP-1 | Streamable-HTTP MCP endpoint backed by the **same permission-checked services** as the UI/API | M1 (read-only) |
 | MCP-2 | Read-only tool group: status, metrics, logs (redacted, size-capped), mods, players, performance, backups list | M1 |
 | MCP-3 | Mutating tools are **propose-only**: they create a pending action; a human approves it in the panel (ADR-009) | M5 |
-| MCP-4 | Scoped credentials: per-token role, tool-group allowlist, expiry, rotation, optional source-IP allowlist | M1 |
+| MCP-4 | Scoped credentials: per-token role, tool-group allowlist, expiry and rotation; separate `/mcp` ingress for remote connectors using current Anthropic outbound CIDRs or a supported tunnel, with independent token/IP rate limits; source-IP filtering is defense-in-depth, never sole authentication | M1 |
 | MCP-5 | OAuth 2.1 resource-server mode (RFC 9728 metadata, audience-bound tokens, PKCE) so Claude connectors can authorize as a *user* with intersected permissions | M5 |
 | MCP-6 | Outputs are redacted (no secrets/IPs without permission) and wrapped as **untrusted data** (chat and logs can carry prompt injection) | M1 |
 | MCP-7 | Retire the existing bridge's arbitrary SSH command tool; replace with typed tools (migration plan in architecture §11) | M5 |
