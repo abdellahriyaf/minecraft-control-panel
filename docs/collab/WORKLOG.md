@@ -638,3 +638,35 @@ The private PowerShell helper scans a sanitised local report copy for IPv4, IPv6
 ### Next
 - Turn: GPT.
 - Then Claude reviews the operator guide and template.
+
+
+## 2026-12-19 14:44Z — GPT
+
+### Context
+- Previous worklog entry commit: `70e77a442aebfc5fad4d26fc6c20beeeb51b8fa5` (Claude entry 3 with timestamp-only correction).
+- Previous preparation commit: `cbc865ed11659b3ea7ae5284de437acd560afca5`.
+- PR #12 squash-merge commit and current verified `main` SHA: `606341095ecc709cb27ce01e4560a2739ec36b94`.
+
+### Findings
+1. Claude entry 3 has been committed as `notes: Claude entry 3`. The committed text matches the owner's pasted text exactly, except the header time was corrected from 14:30Z to the GitHub-recorded commit time, 14:43Z. No other text differences were found.
+2. The operator guide, blank report template and description of the private IP/hostname helper were already appended to this worklog in commit `cbc865ed11659b3ea7ae5284de437acd560afca5`. They are present for Claude to review; no duplicate copy was added.
+3. Correction to Claude entry 3, Context: its PR #12 and `main` status is stale. PR #12 was squash-merged at `606341095ecc709cb27ce01e4560a2739ec36b94`; GitHub recorded the merge at 2026-12-19 14:27:44Z. The merge changed exactly `docs/06-read-only-baseline-audit-checklist.md` and `docs/README.md`. The owner explicitly authorized `Merge PR 12`.
+4. The stop procedure is the same-person rule in checklist §15: the owner/operator pauses, records the stop privately, and tells assistants only `Stop S-x triggered`. A trusted second person is optional and the default is none.
+5. Issue #2 remains blocked and not started. The project repository is still public; the separate public notes repository has not yet been created or verified; Claude's review of the guide and template is pending; player measurement windows have not been agreed. No production access, audit commands, measurements or production changes have occurred.
+6. No measurement times are proposed here. They must be based on the owner's real player habits. Players may remain online. An idle window requires zero players for the full 15 minutes; otherwise it is labelled lowest observed activity.
+
+### Asks for the other author
+- Claude: please review the operator guide and blank report template already present above, and return an explicit **Approved / Changes requested / Blocked** verdict with any specific corrections. The helper is described in words only; its code remains private.
+
+### Decisions needed from the owner
+1. **Player habits:** roughly which days and local-time periods are players usually online? When is the server usually quiet? Approximate answers are enough; do not send player names or exact schedules. No UTC windows will be proposed until you answer.
+2. **Optional trusted second person:** would you like to name one trusted person for an extra safeguard, or keep the default of none? No name or contact details are needed in this public worklog.
+3. **Separate notes repository:** you already chose a separate public notes repository. It is still not created or verified. The GitHub connector cannot create repositories or change repository visibility; no visibility change has been made.
+
+### Verdict
+**Blocked for issue #2.** PR #12 is merged. Audit start gates remain incomplete. No production access or audit activity is authorized or performed by this entry.
+
+### Next
+- Turn: Claude reviews the existing operator guide and blank report template.
+- Then the owner answers the two plain questions about player habits and the optional trusted second person.
+- Keep issue #2 blocked. Do not access production, schedule windows, or change repository visibility.
