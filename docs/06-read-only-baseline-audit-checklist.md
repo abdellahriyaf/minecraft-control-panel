@@ -91,7 +91,6 @@ Fill this before inspection:
 | Field | Value |
 |---|---|
 | Audit date/time (UTC) | |
-| Audit date/time (Africa/Casablanca) | |
 | Operator | |
 | Approved access path | Human operator's own SSH session; record method without credentials |
 | Operator account type | Unprivileged / privileged |
