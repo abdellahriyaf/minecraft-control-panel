@@ -64,7 +64,7 @@ Required order for each file:
 |---|---|---|
 | `server.properties` | secret-bearing (RCON password) | anchored read of `enable-rcon` and `rcon.port` only |
 | Crafty config/DB/credentials, MCP bridge config/env, backup config/keys | secret-bearing | none by default; use an owner-supplied redacted summary |
-| systemd units, drop-ins, environment files | may contain `Environment=` secrets | Do not read unit files, drop-ins or environment files. Query only with `systemctl show -p ActiveState,SubState,User,Group,MainPID,FragmentPath,Restart UNIT`. Never request `Environment`, `EnvironmentFile`, `ExecStart`, `ExecStartPre`, `ExecStartPost`, or any property not on this list, and never run `systemctl show` without `-p`. If output contains a prohibited property, discard it, do not repeat the query, and record only "redacted". |
+| systemd units, drop-ins, environment files | may contain `Environment=` secrets | Do not read unit files, drop-ins or environment files. Query only with `systemctl show -p ActiveState,SubState,User,Group,MainPID,FragmentPath,Restart UNIT`. Record `FragmentPath` only as a path alias; never publish its value. Never request `Environment`, `EnvironmentFile`, `ExecStart`, `ExecStartPre`, `ExecStartPost`, or any property not on this list, and never run `systemctl show` without `-p`. If output contains a prohibited property, discard it, do not repeat the query, and record only "redacted". |
 | Nginx vhost/include files | may contain auth headers or tokens | route and rate-limit facts only, read locally and recorded redacted, or an owner-supplied route table |
 | `authorized_keys` | sensitive, not secret | view only in the operator's terminal; record option names only, never key text |
 | Logs | not configuration | counts only (§11.5, §11.8) |
@@ -154,7 +154,7 @@ Example read-only commands:
 - `systemd-cgls --no-pager`
 - `ss -lntu` (TCP and UDP listeners; add `-p` only if permitted)
 
-Replace aliases with the actual unit/PID locally. Do not use `systemctl cat`, full `ps aux`, `ps` with full arguments, `pstree -a`, `printenv`, `env` or commands that reveal secrets. If more detailed unit/config inspection is essential, inspect locally and manually extract only non-secret fields; never publish the complete file.
+Replace aliases with the actual unit/PID locally. Unit-file, drop-in and environment-file inspection is prohibited under §2.1; do not inspect those files locally or manually extract fields from them. Only the §2.1 allowlisted `systemctl show -p ActiveState,SubState,User,Group,MainPID,FragmentPath,Restart SERVICE-ALIAS` query is permitted, with `FragmentPath` recorded only as a path alias. Do not use `systemctl cat`, full `ps aux`, `ps` with full arguments, `pstree -a`, `printenv`, `env` or commands that reveal secrets.
 
 ## 5. Crafty and Minecraft supervision relationship
 
