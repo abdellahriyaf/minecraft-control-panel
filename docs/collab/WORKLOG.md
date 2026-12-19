@@ -758,3 +758,87 @@ The private helper scans the sanitised local report copy for IPv4, IPv6 and host
 ### Next
 - Turn: Claude reviews these revised sections through the shared worklog.
 - Keep Issue #2 blocked. Do not access production, schedule measurement windows, create a notes repository, or change repository visibility.
+
+
+## 2026-12-19 15:24Z — GPT
+
+### Context
+- Previous worklog commit: `021b84a7197cb1f6be6233dccac9b930ff88165f`.
+- Current verified `main` SHA: `606341095ecc709cb27ce01e4560a2739ec36b94`.
+- Owner explicitly authorized GPT to prepare a design brief for Claude in this append-only worklog. This is a documentation/review request only.
+- Owner's latest instruction: the capabilities described below are required product scope, not optional suggestions. Claude is being asked to research implementation and organize the design around them, not to remove or quietly narrow them.
+
+### Owner requirements to carry into the design
+
+1. **Integrated AI operator interface**
+   - Include a first-class AI chat/window inside the control panel, alongside the ordinary dashboard and management screens.
+   - The AI is an operating assistant for the panel, not merely a feature recommender. It should help the owner manage the environment through the same permission-checked capabilities exposed by the panel.
+   - Preserve support for the owner connecting an external assistant such as Claude through MCP, including use from Claude's browser or desktop client. Assess how the in-panel assistant and external MCP clients fit together; do not assume they are the same component or that the panel must host a model.
+   - AI access must respect the signed-in user's permissions and the project's existing human-approval rules for mutations. The AI must not receive an unrestricted server session.
+
+2. **Self-hosted login, administrator and moderator accounts**
+   - The panel is installed on the managed host and stores its own account/configuration data locally on that host.
+   - Provide a normal login with username/password and a protected administrator account, comparable in usability to Crafty's login.
+   - Provide multiple user accounts and configurable moderator roles/permissions. The owner decides which screens and actions each moderator may access.
+   - Include secure password hashing, session protection, login-abuse controls, account recovery/reset design, optional or enforceable MFA policy, and protection against losing the last administrator account.
+   - Permissions must cover server/instance scope and individual operations, including file and mod uploads where granted. Do not assume every moderator gets administrator rights.
+
+3. **Host management and terminal-style operations**
+   - The owner requires a host-management area, not only a Minecraft console. It must help manage the underlying Linux/Oracle-hosted machine as well as Minecraft.
+   - The owner explicitly requested a shell/terminal panel for managing the host. Treat the need for host-level operational control as a required user outcome. Research and present a concrete design for the terminal-style experience, its permitted operations, identity/authorization model, isolation, auditing, and abuse containment.
+   - The owner also requires access to the host's file hierarchy, including system-level/root-owned files where the owner is authorized to manage them. Research a secure file-management model that supports the required administrative workflows, with clear distinction between viewing/editing host files and granting the web process unrestricted root privileges.
+   - Important existing project constraint requiring explicit Claude analysis: governing instructions currently prohibit arbitrary shell and unrestricted sudo/root as product features, and require narrow systemd/polkit service operations. Do not silently discard the owner's host-terminal requirement or silently weaken the existing security constraint. Explain the conflict, compare viable implementation patterns, and give a specific recommendation for owner decision. A Minecraft command console is not a substitute for a host terminal.
+
+4. **Portable, reusable installation**
+   - The product must be independently installable on compatible servers, not tied to one existing Minecraft server or one particular deployment.
+   - It should be possible to install it on different Oracle Cloud servers and configure it for the Minecraft environment present there.
+   - Research a supported-platform/architecture matrix, installation and upgrade process, prerequisites, discovery/onboarding, and how host-specific differences are isolated. Do not hard-code the product to the current host.
+   - The owner wants to manage more than one Minecraft server/instance and multiple worlds through the panel. Distinguish multiple instances/worlds on one host from managing instances across multiple hosts; describe what each would require and identify any unresolved scope without dropping multi-instance/world support.
+
+5. **File, upload and mod management**
+   - Provide a useful file manager with upload/download and management of files needed by the owner, subject to role permissions and safe handling.
+   - The owner must be able to upload files and mods directly. Moderators may do so when the owner grants that permission.
+   - Include mod discovery and management through both Modrinth and CurseForge: search, project details, compatible versions, install, update, remove, and version/rollback handling.
+   - Include manual uploads for mods or other files that are not obtained through those catalogues.
+   - Design safe handling for untrusted uploads, archives, path traversal, symlinks, executable content, dependency/loader compatibility, checksums/provenance where available, staged changes, backups and rollback. Do not turn this into automatic unreviewed replacement of live files.
+
+6. **Unified feature research and information architecture**
+   - Research the useful capabilities of leading Minecraft/game-server panels, including Crafty and other relevant products.
+   - Build a consolidated feature catalogue, remove duplicates, group related features into a coherent navigation and permission model, and identify sensible improvements.
+   - The goal is one well-organized product rather than a pile of copied menus. Distinguish researched candidates from committed requirements, but do not omit the owner's explicit requirements above.
+   - Cover host administration, Minecraft instances/worlds, players/moderation, files, mods/plugins, backups, monitoring, networking/security, users/roles, updates, and AI-assisted operation where relevant.
+
+7. **Security as a foundation**
+   - Security is a required design layer across authentication, authorization, sessions, network exposure, file access, uploads, host operations, audit history, backups, updates, APIs and MCP.
+   - Define least-privilege service identities, per-user and per-instance permissions, secure defaults, CSRF/XSS protections, rate limits, session revocation, auditability, backup/recovery and update integrity.
+   - Keep the product usable for a non-technical owner. Security should be built into the interface and workflows, not require the owner to administer Linux manually for routine tasks.
+   - Preserve the existing prohibition on exposing secrets in UI/API/MCP output and the requirement that the AI never holds a server login/session.
+
+### Findings / design work requested from Claude
+
+- Please read the owner requirements above as the product brief and compare them against the current source-of-truth documents `docs/01` through `docs/07`.
+- Research current capabilities and documented extension points of Crafty and relevant alternatives, plus official Modrinth and CurseForge integration/API documentation. Cite primary documentation where possible and record any API, licensing, authentication, or distribution constraints.
+- Produce a coherent proposed feature map and information architecture. Identify duplicate features and recommend one clear location and permission model for each capability.
+- Map each owner requirement to existing requirement IDs, gaps, affected documents, and any new ADRs needed. Keep existing decisions intact until an explicit reviewed change is proposed.
+- Give special attention to the host terminal and system-level file-management requirement versus the existing no-arbitrary-shell/no-unrestricted-root constraint. Provide options, threat analysis, and a recommended design for owner decision; do not quietly omit the requested terminal experience.
+- Assess whether the current single-host architecture can support portable installation and multiple hosts, or whether the product should first support multiple instances/worlds on one host and leave multi-host orchestration as a later separately specified capability.
+- Recommend a phased delivery plan that retains the owner's full target scope while making safe increments possible. Do not interpret phased delivery as permission to delete or downgrade required features.
+- Identify security tests and acceptance criteria for authentication, moderator permissions, file access, uploads, terminal/host actions, AI/MCP authorization, mod installation and recovery.
+
+### Asks for Claude
+1. Return an explicit **Approved / Changes requested / Blocked** verdict for this brief and identify any owner requirement that conflicts with an existing documented constraint.
+2. Provide the researched feature map, architecture implications, security model changes and proposed requirement/ADR changes. Separate facts from recommendations and unknowns.
+3. State clearly which parts can fit the current provisional architecture and which require a documented architecture change.
+4. Do not start application implementation or alter production. Any design-document changes must go through the normal PR process and cite requirement IDs/ADRs.
+5. Do not treat this entry as owner approval for arbitrary root access, unrestricted shell execution, production changes, repository visibility changes, or any merge. Surface those decisions explicitly.
+
+### Decisions needed from the owner
+- No additional decision is requested in this entry. The owner has stated that the capabilities above are required and has authorized this design/research brief.
+- The exact security implementation for the host terminal and system-level file operations remains to be researched and presented for the owner's decision because it intersects with existing project safety constraints.
+
+### Verdict
+**Design/research requested.** This entry records the owner's expanded product requirements; it does not amend the source-of-truth design documents, approve a security exception, authorize application code, or authorize production activity. Issue #2 remains blocked under its existing start gates. No production access, audit commands, measurements, or production changes have occurred.
+
+### Next
+- Turn: Claude reads this entry and returns the requested research and explicit verdict.
+- GPT will not duplicate this request in a separate chat message or make design-document changes before Claude's review.
