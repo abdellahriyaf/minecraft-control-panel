@@ -1,8 +1,11 @@
 # Read-only host and Crafty baseline audit checklist
 
-**Status:** Checklist only. No live audit has been performed.  
-**Tracking issue:** [#2 — Read-only host and Crafty baseline audit](https://github.com/abdellahriyaf/minecraft-control-panel/issues/2)  
-**Scope:** Existing Oracle host, Minecraft Fabric server, Crafty Controller and current MCP bridge.  
+**Status:** Checklist only. No live audit has been performed.
+
+**Tracking issue:** [#2 — Read-only host and Crafty baseline audit](https://github.com/abdellahriyaf/minecraft-control-panel/issues/2)
+
+**Scope:** Existing Oracle host, Minecraft Fabric server, Crafty Controller and current MCP bridge.
+
 **Rule:** This checklist authorizes no production changes. It is an inspection plan only.
 
 ## 1. Purpose and evidence rules
