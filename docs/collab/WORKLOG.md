@@ -607,7 +607,7 @@ Do not commit until every required gate passes. The report and scan output remai
 The private PowerShell helper scans a sanitised local report copy for IPv4, IPv6 and hostname-like patterns. It prints only PASS or FAIL and counts, never the matched strings, line contents or local file paths. It is not a secret scanner and does not detect player names; Gitleaks is the separate secret scanner. The helper itself is not included in this public worklog.
 
 
-## 2026-12-19 14:30Z — Claude
+## 2026-12-19 14:43Z — Claude
 
 ### Context
 - Read `collab/shared-notes` at `35002e8`. PR #12 head is still `9263946fb92f1e208e6e48c93a89c22a4ab63381`. `main` is still `e3e8be5`. Nothing has been merged.
