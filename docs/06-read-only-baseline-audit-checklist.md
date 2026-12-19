@@ -56,7 +56,7 @@ Required order for each file:
 4. If S-2 triggers for a file, that file is permanently off-limits for the remainder of this audit. **No later step, section, command, UI view or key-specific probe may read it.** Do not retry through another tool or account. Record only the alias, metadata finding and **STOP S-2** status; notify the owner out of band.
 5. Only if the metadata check clears S-2 may the minimum necessary non-secret fields be read, using an anchored/filtered read. Never read unrelated secrets from the same file.
 
-**Scope.** The gate covers application, service and credential-bearing configuration: anything that can contain a password, token, key, webhook URL or auth header. It does not apply to OS/kernel informational files read for inventory (`/etc/os-release`, `/proc/**`, `/sys/**`), nor to `stat`/`namei`/`getfacl` output.
+**Scope.** The gate covers application, service and credential-bearing configuration: anything that can contain a password, token, key, webhook URL or auth header. It does not apply to OS/kernel informational files read for inventory (`/etc/os-release`, `/proc/**`, `/sys/**`), nor to `stat`/`namei`/`getfacl` output. The exclusion does not permit reading `/proc/PID/environ`, `/proc/PID/cmdline` or any process argument or environment source.
 
 **Default classification** (a file not listed is treated as secret-bearing):
 
@@ -64,7 +64,7 @@ Required order for each file:
 |---|---|---|
 | `server.properties` | secret-bearing (RCON password) | anchored read of `enable-rcon` and `rcon.port` only |
 | Crafty config/DB/credentials, MCP bridge config/env, backup config/keys | secret-bearing | none by default; use an owner-supplied redacted summary |
-| systemd units, drop-ins, environment files | may contain `Environment=` secrets | do not read the files; use `systemctl show -p <named non-secret properties>` |
+| systemd units, drop-ins, environment files | may contain `Environment=` secrets | Do not read unit files, drop-ins or environment files. Query only with `systemctl show -p ActiveState,SubState,User,Group,MainPID,FragmentPath,Restart UNIT`. Never request `Environment`, `EnvironmentFile`, `ExecStart`, `ExecStartPre`, `ExecStartPost`, or any property not on this list, and never run `systemctl show` without `-p`. If output contains a prohibited property, discard it, do not repeat the query, and record only "redacted". |
 | Nginx vhost/include files | may contain auth headers or tokens | route and rate-limit facts only, read locally and recorded redacted, or an owner-supplied route table |
 | `authorized_keys` | sensitive, not secret | view only in the operator's terminal; record option names only, never key text |
 | Logs | not configuration | counts only (§11.5, §11.8) |
@@ -148,7 +148,7 @@ Redact hostnames, device identifiers and sensitive mount paths in the report.
 Example read-only commands:
 
 - `systemctl list-units --type=service --all --no-pager`
-- `systemctl show SERVICE-ALIAS -p Id -p ActiveState -p SubState -p User -p Group -p Restart -p MainPID -p ControlGroup -p FragmentPath -p UMask`
+- `systemctl show -p ActiveState,SubState,User,Group,MainPID,FragmentPath,Restart SERVICE-ALIAS`
 - `ps -eo pid,ppid,user,group,comm --sort=pid`
 - `pstree -p CRAFTY-PID` (never use `pstree -a`)
 - `systemd-cgls --no-pager`
@@ -389,7 +389,7 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 
 | ID | Trigger | Severity | Required response |
 |---|---|---|---|
-| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only if the §2.1 metadata gate clears S-2. If S-2 triggers for `server.properties`, record **UNKNOWN (S-2 triggered)** and obtain the status from the owner through a separately approved source. RCON listener evidence is independent of `server.properties`. A listener owned by the Minecraft Java process that is neither the game port nor bound to loopback is recorded as **POSSIBLE RCON/OTHER (UNVERIFIED)** and escalated under S-1 for owner confirmation. Do not assume port numbers and do not probe the port. This path never reads any file and does not bypass S-2. Never read `rcon.password`. Owner decides mitigation separately. |
+| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only if the §2.1 metadata gate clears S-2. If S-2 triggers for `server.properties`, record **UNKNOWN (S-2 triggered)** and obtain the status from the owner through a separately approved source. RCON listener evidence is independent of `server.properties`. A listener owned by the Minecraft Java process that is neither the game port nor bound to loopback is recorded as **POSSIBLE RCON/OTHER (UNVERIFIED)** and escalated under S-1 for owner confirmation. Attribution: a listener counts as attributable only if the owning PID and user are visible to the operator's account without elevation. If the owning process cannot be established, record **POSSIBLE RCON/OTHER, ATTRIBUTION UNKNOWN** and set RCON status to **UNKNOWN (insufficient permission)**. An absent or unattributed listener never means "no RCON", and a port number never means "RCON". Do not assume port numbers and do not probe the port. This path never reads any file and does not bypass S-2. Never read `rcon.password`. Owner decides mitigation separately. |
 | S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. The file is off-limits for every later step, including filtered/key-specific reads. Treat it as potentially exposed. Permission repair and rotation require separate owner approval. |
 | S-3 | MCP bridge SSH identity has privileged/root-equivalent account or passwordless sudo; or has unrestricted command execution because no forced-command or equivalent command restriction is present | High | Record the observed account and restriction metadata and escalate. Lack of an authorized_keys option alone is not proof of root equivalence; assess it with account privilege and other enforced controls. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
 | S-4 | Signs of compromise/misuse: unrecognized listeners/users, unfamiliar units/timers/cron/authorized keys, unexplained high-CPU processes or auth-log anomalies | Critical | Stop non-essential audit activity. Do not clean up or kill anything. Preserve evidence and treat host as possibly compromised. |
