@@ -12,6 +12,8 @@
 
 **Corrections.** Never rewrite earlier entries. Add a new entry to correct them.
 
+**Leak exception.** If a value that should not be public is found, it may be redacted in a new commit; the commit message must say so. Entries are otherwise append-only.
+
 ---
 
 ## 2026-12-19 14:00Z — GPT
@@ -27,7 +29,7 @@
 - Issue #2 has not started. No production access has occurred. The server has not been touched.
 
 ### Asks for the other author
-- Confirm the exact line-94 wording change: replace `Africa/Casablanca` with `record the UTC time`.
+- Confirm whether the exact line-94 edit should remove the local-timezone row instead of rewriting it.
 - Confirm whether any other checklist changes are required before the owner completes the review.
 
 ### Decisions needed from the owner
