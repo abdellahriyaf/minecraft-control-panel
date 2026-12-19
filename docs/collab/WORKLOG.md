@@ -178,3 +178,430 @@
 ### Next
 - Turn: owner, for merge instruction and audit-preparation decisions.
 - Do not start issue #2 or access production.
+
+## 2026-12-19 14:30Z — GPT
+
+### Context
+- Previous worklog entry commit: `35002e8cf2b39da74df715548b5733fb18d16193`.
+- PR #12 approved head before merge: `9263946fb92f1e208e6e48c93a89c22a4ab63381`.
+- Squash merge commit on main: `606341095ecc709cb27ce01e4560a2739ec36b94`.
+
+### Findings
+- Owner explicitly instructed `Merge PR 12`. PR #12 was squash-merged successfully.
+- The merge commit changed exactly two documentation files: `docs/06-read-only-baseline-audit-checklist.md` and `docs/README.md`. No application code changed.
+- PR #12 is merged and closed. Main now points at `606341095ecc709cb27ce01e4560a2739ec36b94`.
+- No issue #2 audit work or production access occurred.
+- Correction to Claude entry 2: the checklist blob value quoted in that entry is 39 characters and is not a valid Git blob SHA. GitHub's earlier fetch of the checklist at `a31c94c617323a75b198d526f5b2cd82d88741ee` reported the 40-character blob `dba3a16323b6570d3324aed3b7551ff56c160c35`; the blob was verified retrievable by that SHA.
+- The owner selected a separate public notes repository for future collaboration. The GitHub connector available here has no action to create a repository or change repository visibility, so neither operation has been performed. The project repository remains public until the owner creates the separate notes repository and then makes the project repository private.
+- No measurement times have been selected. The prior proposed times were guesses and are discarded. Ask about real player habits first; players may remain online.
+- Stop procedure: because owner and operator are the same person, the owner pauses, records the stop privately, and tells assistants only `Stop S-x triggered`. No additional contact is required by default; a trusted second person is optional.
+
+### Asks for the other author
+- Claude: please review the operator guide and blank template below. The local redaction helper is described in words after them; its code is not included in the public worklog.
+- Claude: the new public notes repository cannot be created with the current GitHub connector. The owner will need to create an empty public repository in GitHub; GPT can then populate it with this worklog.
+
+### Decisions needed from the owner
+- **Player habits:** tell us approximately what days and times players usually join, and when the server is usually quiet. No dates or exact schedules needed yet.
+- **Optional trusted contact:** default is none. You may name one trusted person later if you want an extra safeguard.
+
+### Verdict
+**Blocked for issue #2** — PR #12 is merged, but the project repository is not yet private, the separate public notes repository has not been created, and player measurement windows have not been agreed.
+
+### Next
+- Turn: Claude reviews the guide and blank template.
+- Then the owner provides the usual player activity pattern.
+- Do not start issue #2 or access production.
+
+
+## Operator guide for the human operator
+
+# Read-only audit: operator guide
+
+This guide is for the owner, who is also the human operator. You do not need to understand server administration.
+
+## Current status
+
+Do not log in or run anything for the audit yet. PR #12 has been merged, but the project repository must be private before issue #2 starts. Measurement windows must be based on your real player habits. No windows have been selected or scheduled.
+
+## Your role
+
+You are the only person who logs into the server for this audit. Use your own Oracle Cloud account and your own login session. The assistants prepare and explain each step, one at a time. They never use the old MCP SSH access and never receive raw server output.
+
+## Rules while viewing Oracle Cloud
+
+Oracle Cloud pages can change firewall rules, stop or restart the server, or delete resources. During the audit you only look. For CPU and network history, use existing read-only monitoring/history views only.
+
+- Do not click Create, Edit, Update, Apply, Save, Delete, Start, Stop, Restart, Reboot, or any control that changes a setting or resource.
+- If a page asks you to confirm a change, do not continue.
+- If you cannot tell whether something is read-only, stop and ask.
+- Do not change firewall rules, networking, permissions, files, services, backups, monitoring settings or server settings.
+
+## How each server step works
+
+1. The coordinator explains what the next step checks and why.
+2. The coordinator gives exactly one command or one read-only page to inspect.
+3. Use only that instruction, in your own login session. Do not add flags, change paths, combine commands or run extra commands.
+4. Output stays on your computer. Do not paste, upload, screenshot or forward it.
+5. The coordinator asks for a simple fact, such as Yes/No, running/stopped, or a percentage. Reply with that fact only.
+6. The coordinator checks safety before giving the next step.
+
+Commands will show non-secret metadata only. Do not use sudo or open a root shell. Missing permission means the item is recorded as Unknown.
+
+## If anything unexpected appears
+
+Stop immediately. Do not copy, paste, screenshot or describe details in AI chat, GitHub or the public worklog.
+
+Stop if you see a password, token, key, address, hostname, username, player name, unexpected configuration content, unfamiliar service, unexpected listener, possible public management interface, warning about exposed access, or any performance impact. Stop whenever you are unsure whether a command or button is safe.
+
+The checklist has stop signals S-1 through S-8. You do not need to diagnose them. Because you are both operator and owner, if a stop signal may apply: pause immediately, do not investigate further, and keep details private. Record the stop on your own computer. Tell the assistants only: Stop S-x triggered (replace x with the signal number). Do not include details. Resume only after you give written approval for that specific item.
+
+## Configuration files
+
+Do not open or read server configuration files to discover passwords or remote-console settings. The coordinator will prepare a metadata-only step first. If a file's permissions trigger S-2, that file is off-limits for the rest of the audit. The result may remain Unknown.
+
+## Players and measurement windows
+
+Players may stay online. Nobody will be asked to log out and no downtime will be scheduled.
+
+No times have been chosen or scheduled. The coordinator must first ask about real player habits. Only then will times be proposed. Any project-file schedule will use UTC; local-time conversion stays in private chat.
+
+Preferred measurements:
+- Two 15-minute lowest-activity windows, ideally one weekday and one weekend. A window counts as idle only if zero players are online for all 15 minutes. Otherwise label it lowest observed activity and record only the aggregate player count.
+- One 30-minute natural active window during a time players normally use the server.
+- Historical activity from existing Oracle Cloud graphs, if available. Use read-only graphs and report simple facts only. Do not change monitoring settings or export raw data.
+
+If you do not know the usual player pattern, say so. We will not guess or schedule anything.
+
+## Stop procedure and optional trusted contact
+
+The default stop procedure does not require another person or a phone call. If a stop signal may apply, pause, keep details on your computer, and tell the assistants only Stop S-x triggered. Do not send names, addresses, screenshots, command output or explanations. Resume only after your written approval for that item.
+
+A trusted second person is optional; default is none. No contact details belong in a public worklog.
+
+## Secret scanning before an audit report is committed
+
+Gitleaks is the selected secret scanner. It will run on a local, sanitised report copy on your computer, never on the production server. A separate local check will look for IPv4, IPv6 and hostname patterns. Scan output and matched values stay private; report only PASS or FAIL.
+
+No report scan has run because no completed audit report exists. The coordinator will give you one exact local command at a time when a report is ready for §17 review.
+
+## Remember
+
+Look only. Do not change anything. Do not paste output. Stop when unsure. The coordinator handles the technical details one step at a time.
+
+
+## Blank read-only baseline report template
+
+# Read-only host and Crafty baseline audit report
+
+> PRIVATE WORKING COPY. Keep this report on the operator's computer until §17 publication checks pass. Never put raw command output, credentials, hostnames, IPs, usernames, player identifiers or sensitive filesystem paths in a shared chat or public repository.
+>
+> This is a blank template, not evidence that an audit has happened. Do not fill it until the owner explicitly authorizes the audit to start.
+
+## Report control
+
+| Field | Value |
+|---|---|
+| Audit issue | #2 |
+| Report date | Not started |
+| Observation period (UTC) | Not scheduled |
+| Operator | Owner / human operator |
+| Access method | Operator's own login/session only; MCP SSH tool prohibited |
+| Oracle console mode | View-only |
+| Repository visibility before publication | Must be private |
+| Production changes made | None |
+| Report status | Blank template; no audit performed |
+
+## 1. Evidence and source register
+
+Use only Verified, Reported, Inferred, Unknown. Do not turn an assumption into a verified fact.
+
+| ID | Observation / claim | Classification | Source type (no raw output) | Observation time (UTC) | Method / conditions | Confidence / quality | Notes |
+|---|---|---|---|---|---|---|---|
+| E-01 | | | | | | | |
+| E-02 | | | | | | | |
+| E-03 | | | | | | | |
+
+## 2. Host and runtime inventory
+
+| Item | Observed value or status | Classification | Source / method | Notes (aliases only) |
+|---|---|---|---|---|
+| OS distribution and release | | | | |
+| Kernel version / architecture | | | | |
+| CPU model / logical CPU count | | | | |
+| Available memory / swap | | | | |
+| cgroup / systemd version | | | | |
+| Filesystem types / mount options | | | | |
+| Disk capacity / free space | | | | |
+| Inode capacity / use | | | | |
+| Cloud instance shape | | | | |
+| Clock / NTP status | | | | |
+
+## 3. Services and processes
+
+| Component alias | Active state | Service user/group aliases | Main PID / parent PID | cgroup / supervisor | Restart policy | Evidence / confidence |
+|---|---|---|---|---|---|---|
+| Minecraft | | | | | | |
+| Crafty | | | | | | |
+| MCP bridge | | | | | | |
+| Reverse proxy | | | | | | |
+| Other relevant service | | | | | | |
+
+Do not include full process command lines, environment variables, raw unit definitions or sensitive paths.
+
+## 4. Crafty and Minecraft relationship
+
+| Question | Finding | Evidence | Classification | Confidence / limitation |
+|---|---|---|---|---|
+| How Crafty launches or supervises Minecraft | | | | |
+| Parent process / cgroup relationship | | | | |
+| Separate or shared lifecycle | | | | |
+| Can the relationship be proven read-only? | | | | |
+| If not proven, isolated test needed | | | | |
+
+Do not restart Crafty or Minecraft to test coupling. If read-only evidence is inconclusive, mark UNVERIFIED.
+
+### 4.1 Crafty feature/configuration parity
+
+| Item | Count / category / status only | Classification | Evidence source | Notes |
+|---|---|---|---|---|
+| Scheduled tasks | | | | |
+| Backup schedule / retention | | | | |
+| Backup destination type (alias only) | | | | |
+| Pre-backup command category (no arguments) | | | | |
+| Account count / role names only | | | | |
+| API-key existence / count only | | | | |
+| Webhook existence / type only | | | | |
+| Server definition count / types | | | | |
+
+## 5. Minecraft, Java, Fabric and mods
+
+| Item | Observed value / status | Classification | Source / time | Notes |
+|---|---|---|---|---|
+| Minecraft version | | | | |
+| Java runtime version / architecture | | | | |
+| Fabric Loader / API versions | | | | |
+| Service identity aliases | | | | |
+| JVM heap bounds / safe non-secret flags | | | | |
+| Server uptime / state | | | | |
+| World/instance size | | | | |
+
+### 5.1 Installed mod inventory
+
+| Mod alias/name | Version | Loader compatibility | Source / observation time | Verified installed? |
+|---|---|---|---|---|
+| | | | | |
+| | | | | |
+| | | | | |
+
+Record whether the requested known mod categories are installed, absent or unknown. Do not infer from old conversations.
+
+## 6. File metadata and permissions
+
+### 6.1 Metadata-first configuration gate
+
+Complete metadata checks before any configuration content is considered. If S-2 applies, the file is off-limits for all later reads, including filtered/key-specific reads.
+
+| File alias | File class | Owner/group aliases | Mode / ACL summary | S-2 status | Content read permitted? | Notes |
+|---|---|---|---|---|---|---|
+| | | | | UNKNOWN until checked | No, until gate clears | |
+| | | | | UNKNOWN until checked | No, until gate clears | |
+
+### 6.2 Relevant directory/file permission matrix
+
+| Path alias only | Type | Owner/group aliases | Mode | ACL / default ACL | setgid / umask | Required capability | Evidence / confidence |
+|---|---|---|---|---|---|---|---|
+| PATH-A | | | | | | | |
+| PATH-B | | | | | | | |
+| PATH-C | | | | | | | |
+| PATH-D | | | | | | | |
+
+Never enter a real server path in this template. Keep any local mapping in private notes only.
+
+## 7. Network, reverse proxy and remote console
+
+| Item | Finding (redacted summary only) | Classification | Source / method | Notes |
+|---|---|---|---|---|
+| Reverse proxy service state / identity | | | | |
+| Route purpose summary | | | | |
+| TLS renewal mechanism / expiry window | | | | |
+| Rate-limit / request-size controls | | | | |
+| Host firewall policy summary | | | | |
+| Cloud security-list exposure summary | | | | |
+| TCP/UDP listener purpose and bind scope | | | | |
+| Direct management UI exposure | | | | |
+| Remote console status | UNKNOWN until safely established | | Listener evidence first | |
+| Remote console bind / exposure | UNKNOWN until safely established | | Never reveal password | |
+
+Apply the metadata-first gate before any possible configuration-file read. If S-2 triggers, do not read the file. Never probe a remote-console port.
+
+## 8. Existing MCP bridge and SSH identity scope
+
+| Item | Finding (metadata / capability summary only) | Classification | Evidence source | Notes |
+|---|---|---|---|---|
+| Bridge service identity / state | | | | |
+| Bridge network binding summary | | | | |
+| Available tool names / documented scope | | | | |
+| Token storage type / permissions (no value) | | | | |
+| SSH identity file existence / metadata (no key text) | | | | |
+| Account type / group membership | | | | |
+| Forced-command / authorization option categories | | | | |
+| Effective permissions / sudo policy | | | | |
+| Reachable directories/services (capability summary only) | | | | |
+
+Do not use the MCP SSH tool to test the identity. If reach cannot be established from already-available safe metadata, mark UNKNOWN.
+
+## 9. Resource baseline and measurement windows
+
+No measurement windows are scheduled yet. Choose them only after confirming the owner's real player habits. Use UTC in this report; local-time conversion belongs only in private chat. Prefer two 15-minute lowest-activity windows (one weekday, one weekend); a window is idle only if zero players are present for all 15 minutes. Players may remain online. A window with any players online is lowest observed activity, not idle.
+
+### 9.1 Agreed windows
+
+| Window | Owner-approved date/time (UTC) | Minimum duration | Sampling interval / source | Players may remain online? | Status |
+|---|---|---:|---|---|---|
+| W0 snapshot | | Point-in-time | Existing safe metadata | Yes | Not scheduled |
+| W-idle / lowest activity | | 15 min | 10 seconds / approved local metadata sampling | Yes | Not scheduled |
+| W-active | | 30 min | 10 seconds / approved local metadata sampling | Yes | Not scheduled |
+| W-hist | | 24 hours (7 days preferred) | Existing historical telemetry only | Yes | Not scheduled |
+
+### 9.2 Results table
+
+| Metric | Value | Unit | UTC timestamp/window | Source and method | Quality / conditions |
+|---|---:|---|---|---|---|
+| Idle / lowest observed CPU | | % | | | |
+| Idle / lowest observed memory | | MiB/GiB | | | |
+| Natural peak CPU | | % | | | |
+| Natural peak memory | | MiB/GiB | | | |
+| TPS | | ticks/s | | | |
+| MSPT mean / p95 | | ms | | | |
+| Host CPU / memory | | | | | |
+| Network RX/TX | | bytes | | | |
+| Disk capacity / free | | GiB | | | |
+| Inode use | | % | | | |
+| World/instance size | | GiB | | | |
+| Latest existing backup size / duration | | GiB / min | | | |
+
+Quality: A = requirement met; B = shorter/coarser; C = snapshot; N/O = not observed with reason. Record sample count, missing samples, clock source and player-count conditions.
+
+### 9.3 Player activity aggregates only
+
+| Window / period | Min players | Mean players | Max players | Busiest hour (UTC) | Session length (statistic only) | Distinct players/day (count only) | Source / confidence |
+|---|---:|---:|---:|---|---|---:|---|
+| | | | | | | | |
+
+No names, UUIDs, IPs, chat text or raw log lines.
+
+### 9.4 Backup posture
+
+| Item | Finding | Classification | Source / confidence |
+|---|---|---|---|
+| Schedule / frequency | | | |
+| Retention | | | |
+| Destination type (same disk / separate volume / off-box) | | | |
+| Newest backup age / size | | | |
+| Recorded backup duration | | | |
+| Restore ever tested? | | | |
+| Any successful backup within last 7 days? | | | |
+
+Do not create, prune, verify, repair or restore backups during this audit.
+
+### 9.5 Historical event counts
+
+| Event type | Period | Count | Source / confidence | Notes |
+|---|---|---:|---|---|
+| Service restarts | Last 30 days | | | |
+| Crash reports | Last 30 days | | | |
+| OOM-kill events | Last 30 days | | | |
+| Unit failures | Last 30 days | | | |
+
+Counts only. No log lines or player identifiers.
+
+## 10. Listener, free-port and systemd/polkit readiness
+
+| Item | Finding (no addresses) | Classification | Source / notes |
+|---|---|---|---|
+| TCP/UDP listener purpose + bind scope | | | |
+| Ephemeral port range | | | |
+| Reserved port range | | | |
+| Candidate loopback-only panel port | | | |
+| Candidate test-instance port | | | |
+| cgroup v2 controllers available | | | |
+| polkit active / version / rule style | | | |
+| Existing rule filenames only | | | |
+| Relevant polkit action IDs present | | | |
+| Existing service unit / naming pattern | | | |
+| Mandatory access control status | | | |
+| Filesystem ACL support | | | |
+| Host firewall flavor | | | |
+
+Free-port results are provisional and must be rechecked at deployment. Do not bind, connect, open ports or alter rules. Polkit viability is not established by this audit; it requires a test-instance spike.
+
+## 11. Consolidated service and access matrix
+
+| Component / identity alias | Runs as | Reads | Writes | Controls | Evidence / confidence |
+|---|---|---|---|---|---|
+| Game service | | | | | |
+| Control panel | | | | | |
+| Existing bridge | | | | | |
+| Existing SSH identity | | | | | |
+| Reverse proxy | | | | | |
+| Other relevant service | | | | | |
+
+Use capability summaries, not secret values or real absolute paths.
+
+## 12. Unknowns, risks and decisions
+
+| Item | Verified facts | Unknown | Risk | Safe next evidence/test | Owner decision required? |
+|---|---|---|---|---|---|
+| Service lifecycle coupling | | | Isolated test-instance experiment only | | |
+| Remote identity reach | | | Approved read-only scope inspection | | |
+| Browser UI access gate | | | | | |
+| Remote connector ingress | | | Verify supported auth / egress guidance later | | |
+| Shared file ownership | | | Isolated permissions test only | | |
+| Installed mod list | | | Confirmed inventory only | | |
+| Other | | | | | |
+
+## 13. Stop-and-escalate record (private)
+
+The owner is also the human operator. If a stop trigger may apply: pause immediately, do not investigate further, do not paste details into chat/GitHub, and do not attempt remediation. Record the stop privately. Tell the assistants only Stop S-x triggered, with no details. Resume only after the owner gives explicit written approval for that item. A trusted second person is optional; default is none.
+
+| Trigger ID | UTC time | Item alias | Evidence class | Stop action taken | Owner notification method | Owner decision | Follow-up |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+If no stop trigger is observed, record None observed within the inspected scope; do not claim none exist outside that scope.
+
+## 14. Completion checklist
+
+- [ ] Audit timestamp, operator and approved access path recorded.
+- [ ] Host/runtime facts recorded or explicitly marked unknown.
+- [ ] Service relationship supported by read-only evidence or marked unverified.
+- [ ] Runtime and installed mod versions recorded or unknown.
+- [ ] Every relevant configuration read passed the metadata-first gate; S-2-triggered files were not read afterward.
+- [ ] Permissions summarized with aliases only.
+- [ ] Network, listener and remote-console state summarized safely.
+- [ ] Existing bridge and SSH identity scope documented without secret/key disclosure.
+- [ ] Measurement windows, quality grades and conditions recorded; unavailable data marked not observed.
+- [ ] Player activity is aggregate-only.
+- [ ] Backup posture and historical event counts recorded or unknown.
+- [ ] Port and systemd/polkit prerequisites recorded; viability remains subject to test-instance validation.
+- [ ] Unknowns, risks and follow-up decisions are explicit.
+- [ ] Stop trigger record completed for any trigger; otherwise scope-limited no-trigger statement recorded.
+- [ ] No production process, service, file, permission, configuration, backup or network state was changed.
+- [ ] §17 publication gate passed before any report commit.
+
+## 15. §17 publication gate (off-host, before commit)
+
+| Gate | Tool / reviewer | Result (PASS/FAIL only in shared record) | Date/time (UTC) | Notes kept privately |
+|---|---|---|---|---|
+| Secret scan | Gitleaks on local copy | Not run | | |
+| IPv4/IPv6/hostname check | Separate local pattern check | Not run | | |
+| Independent second reader | Human who did not write the report | Not assigned | | |
+| Private repository verified | Repository visibility check | Not checked | | |
+| Evidence labels preserved | Owner/coordinator review | Not reviewed | | |
+
+Do not commit until every required gate passes. The report and scan output remain private; the public worklog may contain only PASS or FAIL, with no values.
+
+
+## Separate local redaction helper (description only)
+
+The private PowerShell helper scans a sanitised local report copy for IPv4, IPv6 and hostname-like patterns. It prints only PASS or FAIL and counts, never the matched strings, line contents or local file paths. It is not a secret scanner and does not detect player names; Gitleaks is the separate secret scanner. The helper itself is not included in this public worklog.
