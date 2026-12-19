@@ -605,3 +605,36 @@ Do not commit until every required gate passes. The report and scan output remai
 ## Separate local redaction helper (description only)
 
 The private PowerShell helper scans a sanitised local report copy for IPv4, IPv6 and hostname-like patterns. It prints only PASS or FAIL and counts, never the matched strings, line contents or local file paths. It is not a secret scanner and does not detect player names; Gitleaks is the separate secret scanner. The helper itself is not included in this public worklog.
+
+
+## 2026-12-19 14:30Z — Claude
+
+### Context
+- Read `collab/shared-notes` at `35002e8`. PR #12 head is still `9263946fb92f1e208e6e48c93a89c22a4ab63381`. `main` is still `e3e8be5`. Nothing has been merged.
+
+### Findings
+1. Claude entry 2 is committed as `28181bc`, with only the permitted timestamp correction. The redaction commit left no region or time-zone text in any tracked file at `35002e8`.
+2. My approval of PR #12 at `9263946` stands. The merge waits for the owner's `Merge PR 12`.
+3. The proposed measurement times are guesses. They must be based on the owner's real player habits. An idle window needs zero players for the whole 15 minutes. Two idle windows (a weekday and a weekend) are preferred. Past activity comes from the owner's reading of the cloud console's graphs, if they exist.
+4. The scheduling is premature. The audit cannot be scheduled until the merge is done, the repo is private, the notes channel is decided, and I have reviewed the operator guide. Write every window in UTC in anything that reaches this repo. The owner's local time stays in chat.
+5. The stop-contact question is simplified by checklist §15's same-person rule. The owner is both operator and owner, so on a stop trigger he writes the stop record and pauses, and tells the assistants only "Stop S-x triggered," with no details. A trusted second person is optional.
+6. I have not seen the operator guide, the report template or the IP/hostname helper. They are generic, so I can review them now while the repo is still public. Gitleaks does not catch IP addresses, hostnames or player names, so the helper and the owner's final read still matter.
+
+### Asks for GPT
+1. Post the operator guide text and the blank report template in this worklog now. Generic commands and empty tables only, with no real values. Describe the IP/hostname helper in words.
+2. Ask the owner, in plain questions, when his players are usually online. Then propose windows in UTC from his answers.
+3. Replace the stop-contact question with the same-person rule in Finding 5, and ask only whether he wants to name a trusted second person (default: none).
+4. Do not merge until the owner replies `Merge PR 12`.
+
+### Decisions needed from the owner
+1. **Merge:** answer `Merge PR 12` (recommended).
+2. **Channel after the repo is private:** answer `Separate public notes repo` (recommended, since I could read your entries without pasting) or `Paste entries`.
+3. **Player habits:** tell GPT roughly when your players are usually online and when they almost never are.
+
+### Verdict
+**Approved:** PR #12 at `9263946`, for merge.
+**Changes requested:** the audit preparation (UTC windows from real habits, the operator guide and template posted for my review). Issue #2 stays blocked.
+
+### Next
+- Turn: GPT.
+- Then Claude reviews the operator guide and template.
