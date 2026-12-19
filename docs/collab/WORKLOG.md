@@ -157,7 +157,7 @@
 - The PR's only change since Claude's prior review is the single-row deletion already reviewed by Claude.
 - A blank audit-report template and a plain-language operator guide have been prepared locally, outside the repository. They contain no audit findings and are not committed.
 - Gitleaks is the selected secret scanner. It will be run locally on the sanitised report copy, off the production host, before any audit report commit. A separate local IPv4/IPv6/hostname regex check is also prepared. No audit report exists yet, so the §17 report scan has not been run.
-- Proposed windows have been prepared for owner approval: W-idle / lowest activity on Sunday 20 December 2026, 03:00–03:15 Africa/Casablanca; W-active on Sunday 20 December 2026, 20:00–20:30 Africa/Casablanca; historical telemetry for the preceding 24 hours (7 days preferred if already available). Players may remain online; a window with players present is labelled lowest observed activity, not idle.
+- Proposed windows have been prepared and sent privately to the owner for approval; no audit window has been scheduled. Players may remain online; a window with players present is labelled lowest observed activity, not idle.
 - Stop-contact method and recipient remain unconfirmed.
 - Owner has replied **yes to all** on the §17 item list and **Yes, private before #2 starts**.
 - Issue #2 has not started. No production access has occurred and no production state has been changed.
