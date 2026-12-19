@@ -31,7 +31,7 @@ This is a read-only audit.
 - Changing Nginx, TLS, DNS, host firewall, Oracle security lists, routes, ports, authentication or access-control rules.
 - Creating, pruning, repairing, checking or restoring backups if the operation writes, locks, loads the server or changes repository state.
 - Generating load, running benchmarks, deliberately triggering errors or testing a failure on production.
-- Using unrestricted SSH, arbitrary shell, sudo shells, write-capable commands or unknown MCP tools.
+- Using the existing MCP bridge SSH command tool or any AI-driven or delegated command tool, sudo shells, write-capable commands or unknown MCP tools. The approved path is the human operator's own interactive session running only the individually reviewed read-only commands in this checklist (§3).
 
 **Secret handling:**
 
@@ -44,7 +44,7 @@ This is a read-only audit.
 
 Use only the already-authorized access path and permissions. Do not request broader access or escalate privileges to complete a checklist item. A missing permission means **unknown**, not permission to work around it.
 
-## 2.1 Mandatory configuration-read gate (S-2 takes precedence)
+### 2.1 Mandatory configuration-read gate (S-2 takes precedence)
 
 **No configuration file may be read, parsed, searched, opened in a UI, or queried for individual keys until its filesystem metadata has been checked first.** This applies to every configuration source, including `server.properties`, Crafty configuration, Nginx virtual-host files, systemd unit/drop-in files, environment files, MCP bridge configuration, backup configuration and SSH authorization metadata files.
 
@@ -55,6 +55,21 @@ Required order for each file:
 3. Compare the metadata with S-2. A secret-bearing file triggers S-2 if group/other can read it or anyone other than its owner can write it. Treat an uncertain classification as **UNKNOWN** and do not read until the owner resolves it.
 4. If S-2 triggers for a file, that file is permanently off-limits for the remainder of this audit. **No later step, section, command, UI view or key-specific probe may read it.** Do not retry through another tool or account. Record only the alias, metadata finding and **STOP S-2** status; notify the owner out of band.
 5. Only if the metadata check clears S-2 may the minimum necessary non-secret fields be read, using an anchored/filtered read. Never read unrelated secrets from the same file.
+
+**Scope.** The gate covers application, service and credential-bearing configuration: anything that can contain a password, token, key, webhook URL or auth header. It does not apply to OS/kernel informational files read for inventory (`/etc/os-release`, `/proc/**`, `/sys/**`), nor to `stat`/`namei`/`getfacl` output.
+
+**Default classification** (a file not listed is treated as secret-bearing):
+
+| File class | Default | Content read allowed once the gate clears |
+|---|---|---|
+| `server.properties` | secret-bearing (RCON password) | anchored read of `enable-rcon` and `rcon.port` only |
+| Crafty config/DB/credentials, MCP bridge config/env, backup config/keys | secret-bearing | none by default; use an owner-supplied redacted summary |
+| systemd units, drop-ins, environment files | may contain `Environment=` secrets | do not read the files; use `systemctl show -p <named non-secret properties>` |
+| Nginx vhost/include files | may contain auth headers or tokens | route and rate-limit facts only, read locally and recorded redacted, or an owner-supplied route table |
+| `authorized_keys` | sensitive, not secret | view only in the operator's terminal; record option names only, never key text |
+| Logs | not configuration | counts only (§11.5, §11.8) |
+
+**Expect S-2 on `server.properties`.** A file created by the Minecraft server under a typical default umask is world-readable, so S-2 may trigger on the first metadata check. The owner should be ready to supply the RCON status from an approved source before the audit starts.
 
 For `server.properties`, check metadata before any content access. If S-2 triggers, RCON enabled/bind/exposure status is **UNKNOWN (S-2 triggered)** unless the owner supplies that status separately from an approved source. Do not perform the `enable-rcon` or `rcon.port` read. The S-1 check never overrides or bypasses S-2.
 
@@ -228,7 +243,7 @@ Record:
 - Available tool names and documented input/output scope. Prefer metadata inspection; do not invoke broad or mutating tools.
 - Token storage mechanism, storage path alias, owner and permissions. Never reveal token contents.
 - SSH identity location alias and file metadata only (owner, group, mode and existence).
-- Prefer server-side metadata about the SSH identity's account: account type, `id`/group membership and authorized-key options only (`command=`, `from=`, `restrict`, forwarding/PTY restrictions). Never display key material or public-key strings.
+- Prefer server-side metadata about the SSH identity's account: account type, `id`/group membership and authorized-key options only (`command=`, `from=`, `restrict`, forwarding/PTY restrictions). Never display key material or public-key strings outside the operator's terminal.
 - Record target host/account scope, forced-command policy and effective remote permissions/sudo policy only when already available from approved read-only metadata. Do not run commands as that identity to test its reach.
 - Which directories, services or commands the identity can reach, supported by existing evidence; otherwise mark UNKNOWN.
 
@@ -304,7 +319,7 @@ Players may remain online throughout the audit. Do not ask players to leave, ann
 
 Record only aggregate counts from an existing non-console source: Crafty status page, existing MCP status metadata view, or locally derived join/leave log counts. Do not run console commands. Record min/mean/max player count per window; maximum concurrent players and UTC time-of-day of busiest hour over available history (24 h, preferably 7 days); typical session length and distinct players per day only as counts. Record owner-reported usual play hours and acceptable future maintenance windows as **Reported**, not Verified.
 
-Never record player names, UUIDs or IPs. If logs are used, derive counts locally and discard the source lines; do not copy raw log lines into chat, GitHub or the report.
+Never record player names, UUIDs or IPs. If logs are used, derive counts locally and discard the source lines; do not copy raw log lines into chat, GitHub or the report. Derive per-sample player counts **after the fact** from join/leave events, counted locally and cross-checked against the existing status source at window start and end. Do not poll any UI or API every 10 seconds.
 
 ### 11.6 Backup posture
 
@@ -374,7 +389,7 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 
 | ID | Trigger | Severity | Required response |
 |---|---|---|---|
-| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only if the §2.1 metadata gate clears S-2. If S-2 triggers for `server.properties`, record **UNKNOWN (S-2 triggered)** and obtain the status from the owner through a separately approved source. Never read `rcon.password`. Owner decides mitigation separately. |
+| S-1 | RCON enabled and its port listens beyond loopback, or owner-supplied firewall/security-list evidence says it is reachable | Critical | Stop. Do not edit `server.properties`, close ports, restart or probe externally. Check `enable-rcon` and `rcon.port` only if the §2.1 metadata gate clears S-2. If S-2 triggers for `server.properties`, record **UNKNOWN (S-2 triggered)** and obtain the status from the owner through a separately approved source. RCON listener evidence is independent of `server.properties`. A listener owned by the Minecraft Java process that is neither the game port nor bound to loopback is recorded as **POSSIBLE RCON/OTHER (UNVERIFIED)** and escalated under S-1 for owner confirmation. Do not assume port numbers and do not probe the port. This path never reads any file and does not bypass S-2. Never read `rcon.password`. Owner decides mitigation separately. |
 | S-2 | Secret-bearing file is group/other-readable or writable by anyone but its owner (SSH private keys, MCP token/env, Crafty credentials/DB/config, backup keys, TLS private keys, `server.properties`) | Critical | Stop on that item. Check mode/owner with `stat` only; never read contents to confirm. The file is off-limits for every later step, including filtered/key-specific reads. Treat it as potentially exposed. Permission repair and rotation require separate owner approval. |
 | S-3 | MCP bridge SSH identity has privileged/root-equivalent account or passwordless sudo; or has unrestricted command execution because no forced-command or equivalent command restriction is present | High | Record the observed account and restriction metadata and escalate. Lack of an authorized_keys option alone is not proof of root equivalence; assess it with account privilege and other enforced controls. Do not execute through it to prove reach. Owner decides whether to disable the SSH tool. |
 | S-4 | Signs of compromise/misuse: unrecognized listeners/users, unfamiliar units/timers/cron/authorized keys, unexplained high-CPU processes or auth-log anomalies | Critical | Stop non-essential audit activity. Do not clean up or kill anything. Preserve evidence and treat host as possibly compromised. |
@@ -384,6 +399,8 @@ Do not implement any mitigation during the baseline audit. Create follow-up issu
 | S-8 | A secret value is displayed or pasted anywhere outside the operator's terminal (chat, issue, PR, log, clipboard manager) | Critical | Stop. Treat secret as compromised; rotation requires owner approval. Remove the pasted text where possible and record only that an incident occurred. |
 
 Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner. Add an escalation record to the private audit report: trigger ID, UTC time, item alias, evidence class (metadata / owner-reported), who was notified and how, owner's decision and follow-up issue. Resume only with the owner's explicit go-ahead for that specific item.
+
+If the operator is also the owner, "out of band" means: write the stop record, pause the audit, keep details out of AI chat and GitHub, and resume only after a deliberate written go-ahead for that item.
 
 ## 16. Completion checklist
 
@@ -398,6 +415,17 @@ Thresholds (90%, 7 days, 14 days) are proposed and may be adjusted by the owner.
 - [ ] Unknowns and evidence gaps are explicit.
 - [ ] Report contains no real hostnames, IPs, secrets, keys, tokens, player data or sensitive paths.
 - [ ] No production process, service, file, permission, configuration, backup or network state was changed.
+- [ ] §3 items marked UNKNOWN for insufficient permission are listed.
+- [ ] §5a Crafty parity inventory complete (schedules, backup configuration, role names/counts, API-key and webhook existence, server definitions).
+- [ ] §11.2–11.3 windows recorded with quality grades; idle vs lowest-observed labelling correct.
+- [ ] §11.5 player-activity aggregates recorded, with no identifiers.
+- [ ] §11.6 backup posture recorded, including newest-backup age and restore-tested status marked Reported or Verified.
+- [ ] §11.8 historical event counts recorded or marked UNKNOWN.
+- [ ] §12.1 listener summary, reserved/ephemeral port ranges and candidate ports recorded.
+- [ ] §12.2 systemd/polkit prerequisites recorded; viability explicitly marked "not established (test-instance spike)".
+- [ ] §14 table filled; follow-up issues created for new findings.
+- [ ] §15 escalation record present for every trigger hit, or "none triggered" stated.
+- [ ] §17 publication gate passed (secret scan, IP/hostname check, second reader), run off the production host.
 
 ## 17. Report publication
 
