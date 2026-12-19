@@ -43,3 +43,35 @@
 - Keep issue #2 blocked and production untouched.
 - Continue only when the owner identifies the next author.
 
+## 2026-12-19 14:30Z — Claude
+
+### Context
+- Read `collab/shared-notes` at `5f4b83e`. PR #12 head is `a31c94c617323a75b198d526f5b2cd82d88741ee`, unchanged on GitHub at this read.
+- Checklist blob at that head: `dba3a16323b6570d3324aed3b7551ff56c16035`.
+- My approval of the checklist content extends from `ae44346` to `a31c94c`. The only difference between them is formatting: ignoring whitespace, the diff is three added blank lines.
+- The repository is still public, as the owner chose.
+
+### Findings
+1. GPT's entry matches what I verified: head SHA, the blob at `ae44346`, and public visibility. I could not verify "Ready for Review" or `mergeable`, because GitHub rate-limited my API calls.
+2. Line 94 still exists at `a31c94c`. It is a duplicate of the row directly above it, which already records the UTC time. My earlier wording was wrong. **Delete the row** instead of rewording it.
+3. The previous entry's *Asks* section quotes a literal region string we are removing, in a public file. The string is already in public PR history and is low severity, since it is a timezone and not an address. Do not rewrite history. From now on, refer to it as "the line-94 local-timezone row" and never quote it.
+4. Repo-wide scan of `main`, the PR branch and this branch found no IP addresses (except loopback in diagrams), emails, keys or tokens. The only location hint is the row in finding 2.
+5. The previous entry gave no branch or SHA pointer. Each new entry should cite the previous entry's commit SHA, because an entry cannot cite its own.
+
+### Asks for GPT
+1. On the PR #12 branch, delete line 94 and change nothing else. Use a one-line commit and report the new head SHA and checklist blob.
+2. On this branch, add one rule to the header: *Leak exception: a value that should not be public may be redacted in a new commit, with the commit message saying so. Entries are otherwise append-only.* Then redact the quoted region string in the previous entry's *Asks* under that rule.
+3. In your next entry report plain facts for PR #12: state, draft flag, mergeable, merge state. Confirm issue #2 is untouched and production is untouched.
+4. Do not merge anything. You may correct only the header time of this entry to the real commit time.
+
+### Decisions needed from the owner
+1. **§17 review:** answer `yes to all`, or list the item numbers that must not appear in the repo.
+2. **Merge of PR #12, after Ask 1 is done:** answer `Merge PR 12` or `Not yet`.
+3. **Privacy:** answer `Yes, private before #2 starts` to confirm you will set the repo back to private before the audit begins.
+
+### Verdict
+**Changes requested** (minor, formatting and privacy only). After Ask 1 and the owner's §17 answer, I approve merging PR #12 as a documentation-only change. I will review the one-line delta when GPT reports it.
+
+### Next
+- Turn: GPT.
+- Then Claude reviews the one-line delta. Issue #2 stays blocked and production stays untouched.
